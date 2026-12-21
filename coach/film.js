@@ -33,6 +33,14 @@ function fmGuess(v){const t=`${v.pl||''} ${v.title||''}`,o={};
   const pls=FM_CFG().players;o.player=(pls.find(p=>new RegExp('\\b'+p.n+'\\b','i').test(t))||{}).n||'';
   const P=pls.find(p=>p.n===o.player);if(P&&o.sport==='fb'&&P.fb)o.fb=P.fb;
   return o}
+// Player chips: one per football team, in team order, labeled with that team's kids (Noah/Pres · Lucas/Gray · Brinley · Michael/Bode);
+// players with no team get their own chip. A chip matches the team's videos and any video tagged with one of its kids.
+function fmGroups(){const P=FM_CFG().players;const G=[];
+  P2P_ORDER.forEach(k=>{const n=P.filter(p=>p.fb===k).map(p=>p.n);if(n.length)G.push({id:'t:'+k,label:n.join('/'),k,names:n})});
+  P.filter(p=>!p.fb||!P2P_ORDER.includes(p.fb)).forEach(p=>G.push({id:'p:'+p.n,label:p.n,names:[p.n]}));return G}
+function fmInGroup(v,g){if(g.k&&v.fb===g.k)return true;const vp=String(v.player||'').toLowerCase().split(/\s*(?:\/|,|&|\band\b)\s*/).filter(Boolean);
+  return g.names.some(n=>vp.includes(n.toLowerCase()))}
+function fmPlayerOf(name){const vp=String(name||'').toLowerCase().split(/\s*(?:\/|,|&|\band\b)\s*/).filter(Boolean);return FM_CFG().players.find(p=>vp.includes(p.n.toLowerCase()))}
 function FM_CFG(){const c=(FM.list||[]).find(x=>x.id==='_cfg')||{};return {players:c.players||[]}}
 function fmVids(){return (FM.list||[]).filter(x=>x.id!=='_cfg'&&x.yt)}
 function fmResult(v){if(v.us===''||v.us==null||v.them===''||v.them==null)return '';const a=+v.us,b=+v.them;return `${a>b?'W':a<b?'L':'T'} ${a}-${b}`}
@@ -50,14 +58,15 @@ RENDER.film=function(){fmSub();
     It’s in the football repo: <code>shared/RULES-CHANGE.md</code>, section <b>Film library</b>. Publish it the same way as before (paste into the basketball repo’s <code>firestore.rules</code> on GitHub), then reload.</p></div>`;return}
   if(FM.imp)return fmImportView();
   const V=fmVids(),cfg=FM_CFG();const seasons=[...new Set(V.map(v=>v.season).filter(Boolean))].sort((a,b)=>fmSeasonKey(b)-fmSeasonKey(a));
-  const L=V.filter(v=>(!FM.sport||v.sport===FM.sport)&&(!FM.player||v.player===FM.player)&&(!FM.season||v.season===FM.season)&&fmHits(v,FM.q))
+  const FMG=fmGroups().find(g=>g.id===FM.player);
+  const L=V.filter(v=>(!FM.sport||v.sport===FM.sport)&&(!FM.player||!FMG||fmInGroup(v,FMG))&&(!FM.season||v.season===FM.season)&&fmHits(v,FM.q))
     .sort((a,b)=>fmSeasonKey(b.season)-fmSeasonKey(a.season)||(b.date||'').localeCompare(a.date||''));
   const opp=FM.q.trim().length>=3?fmOpps(FM.q):[];const playing=FM.play&&V.find(v=>v.id===FM.play);
   let last=null;
   $('main').innerHTML=`<div class="panel"><h2>Film library <span class="r">${V.length} video${V.length===1?'':'s'}</span></h2>
      <input id="fmQ" data-live="1" value="${esc(FM.q)}" placeholder="Search an opponent, their coach, a season, a team…" style="width:100%">
      <div class="chips" style="margin-top:8px">${[['','All'],['fb','Football'],['bb','Basketball']].map(([v,l])=>`<button class="chip ${FM.sport===v?'on':''}" data-fs="${v}">${l}</button>`).join('')}
-      ${cfg.players.map(p=>`<button class="chip ${FM.player===p.n?'on':''}" data-fp="${esc(p.n)}">${esc(p.n)}</button>`).join('')}
+      ${fmGroups().map(g=>`<button class="chip ${FM.player===g.id?'on':''}" data-fp="${esc(g.id)}" title="${g.k?esc(TEAMS[g.k].short+' '+TEAMS[g.k].grade):''}">${esc(g.label)}</button>`).join('')}
       <select id="fmSeason" aria-label="Season"><option value="">Every season</option>${seasons.map(s=>`<option ${FM.season===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
      ${H.admin?`<div class="btnrow"><button class="btn sm" id="fmAdd">+ Add links</button><button class="btn ghost sm" id="fmImp">⬇ Import from YouTube</button><button class="btn ghost sm" id="fmCfg">Players & teams</button>${FM.msg?`<span class="small">${esc(FM.msg)}</span>`:''}</div>`:''}</div>
    ${playing?`<div class="panel fmplay"><div class="fmv"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(playing.yt)}?autoplay=1&rel=0" title="${esc(playing.title||'Game film')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
@@ -111,12 +120,17 @@ function fmAddDlg(){pbModal('ADD FILM',`<p class="small">Paste YouTube links, on
    <textarea id="faT" rows="6" style="width:100%"></textarea><div class="btnrow"><button class="btn" id="faGo">Next: check labels</button></div>`,()=>{
   $('faGo').onclick=()=>{const rows=$('faT').value.split('\n').map(l=>{const yt=fmYtId(l);return yt?{yt,title:l.replace(/\S*(youtu\.?be|youtube\.com)\S*/,'').trim(),pub:'',pl:''}:null}).filter(Boolean);
     if(!rows.length){toast('No YouTube links found.');return}pbModalClose();FM.imp={step:'review',rows:rows.map(r=>Object.assign(r,fmGuess(r),{on:true}))};renderAll()}})}
-function fmCfgDlg(){const P=FM_CFG().players;
-  pbModal('PLAYERS & TEAMS',`<p class="small">The players whose games you film. Their name in a playlist or video title tags the video, and their football team’s coaches can watch it.</p>
-   ${P.concat([{n:'',fb:''}]).map((p,i)=>`<div class="fields"><div class="f"><label>Player</label><input data-cn="${i}" value="${esc(p.n)}"></div><div class="f"><label>Football team now</label><select data-cf="${i}"><option value="">—</option>${P2P_ORDER.filter(k=>TEAMS[k]).map(k=>`<option value="${k}" ${p.fb===k?'selected':''}>${esc(TEAMS[k].short)} ${esc(TEAMS[k].grade)}</option>`).join('')}</select></div></div>`).join('')}
-   <div class="btnrow"><button class="btn" id="fcSave">Save</button></div>`,()=>{
-  $('fcSave').onclick=async()=>{const L=[...document.querySelectorAll('[data-cn]')].map(i=>({n:i.value.trim(),fb:document.querySelector(`[data-cf="${i.dataset.cn}"]`).value})).filter(p=>p.n);
-    await FB.db.doc('fbfilm/_cfg').set({players:L,at:Date.now(),by:myName()});pbModalClose()}})}
+function fmCfgDlg(){let P=FM_CFG().players.map(p=>Object.assign({},p));if(!P.length)P=[{n:'',fb:''}];
+  const row=(p,i)=>`<div class="fields"><div class="f"><label>Player</label><input data-cn="${i}" value="${esc(p.n)}" placeholder="First name or nickname"></div><div class="f"><label>Football team now</label><select data-cf="${i}"><option value="">—</option>${P2P_ORDER.filter(k=>TEAMS[k]).map(k=>`<option value="${k}" ${p.fb===k?'selected':''}>${esc(TEAMS[k].short)} ${esc(TEAMS[k].grade)}</option>`).join('')}</select></div></div>`;
+  const grab=()=>{P=[...document.querySelectorAll('[data-cn]')].map(i=>({n:i.value.trim(),fb:document.querySelector(`[data-cf="${i.dataset.cn}"]`).value}))};
+  const draw=()=>{$('fcRows').innerHTML=P.map(row).join('')};
+  pbModal('PLAYERS & TEAMS',`<p class="small">The players whose games you film. Kids on the same football team share one filter button (for example Michael/Bode), in team order. A name in a playlist or video title tags the video, and that team’s coaches can watch it.</p>
+   <div id="fcRows"></div>
+   <div class="btnrow"><button class="btn ghost sm" id="fcAdd">+ Add a player</button></div>
+   <div class="btnrow"><button class="btn" id="fcSave">Save</button></div>`,()=>{draw();
+  $('fcAdd').onclick=()=>{grab();P.push({n:'',fb:''});draw();const L=document.querySelectorAll('[data-cn]');L[L.length-1].focus()};
+  $('fcSave').onclick=async()=>{grab();const L=P.filter(p=>p.n);
+    await FB.db.doc('fbfilm/_cfg').set({players:L,at:Date.now(),by:myName()});pbModalClose();if(FM.player&&!fmGroups().some(g=>g.id===FM.player))FM.player='';renderAll()}})}
 
 /* ---------- import from YouTube ----------
    Two ways in, both from the coach's own browser:
@@ -223,10 +237,10 @@ function fmImportView(){const I=FM.imp;
   document.querySelectorAll('[data-r]').forEach(c=>c.onchange=()=>{const r=R[+c.dataset.r],f=c.dataset.f;r[f]=c.value;
     if((f==='sport'||f==='date')&&r.date){r.season=fmSeasonOf(r.sport,r.date);fmImportView()}});
   if($('fbGo'))$('fbGo').onclick=()=>{const pl=$('fbPl').value;R.filter(r=>r.pl===pl).forEach(r=>{if($('fbSp').value){r.sport=$('fbSp').value;r.season=fmSeasonOf(r.sport,r.date)}if($('fbDv').value)r.div=$('fbDv').value;if($('fbTm').value.trim())r.team=$('fbTm').value.trim();
-      if($('fbPy').value.trim()){r.player=$('fbPy').value.trim();const P=FM_CFG().players.find(p=>p.n===r.player);if(P&&r.sport==='fb')r.fb=P.fb}});fmImportView()};
+      if($('fbPy').value.trim()){r.player=$('fbPy').value.trim();const P=fmPlayerOf(r.player);if(P&&r.sport==='fb')r.fb=P.fb}});fmImportView()};
   $('fiX').onclick=()=>{FM.imp=null;renderAll()};
   $('frSave').onclick=async()=>{const go=R.filter(r=>r.on);$('fiMsg').textContent='Saving…';
-    try{for(const r of go){const P=FM_CFG().players.find(p=>p.n===r.player);const doc={yt:r.yt,title:r.title||'',pub:r.pub||'',pl:r.pl||'',sport:r.sport||'',season:r.season||'',date:r.date||'',div:r.div||'',team:r.team||'',player:r.player||'',
+    try{for(const r of go){const P=fmPlayerOf(r.player);const doc={yt:r.yt,title:r.title||'',pub:r.pub||'',pl:r.pl||'',sport:r.sport||'',season:r.season||'',date:r.date||'',div:r.div||'',team:r.team||'',player:r.player||'',
           opp:r.opp||'',oppCoach:r.oppCoach||'',us:r.us||'',them:r.them||'',part:r.part||'Full game',priv:r.priv||'',fb:r.fb||(P&&r.sport==='fb'?P.fb:'')||'',notes:'',at:Date.now(),by:myName()};
         await FB.db.doc('fbfilm/'+r.yt).set(doc)}
       FM.msg=`Saved ${go.length} video${go.length===1?'':'s'}.`;FM.imp=null;renderAll()}catch(e){$('fiMsg').textContent='Didn’t save: '+(e.code||e.message)}}}
