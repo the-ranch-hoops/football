@@ -223,7 +223,7 @@ function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(n
   $('main').innerHTML=`<div class="g2w"><div>
    <div class="panel"><h2>${esc(t.short)} ${esc(t.grade)} games <span class="r">Fridays · ${esc(P2P_VENUE)}</span></h2>
     ${G.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Score</th><th></th></tr></thead><tbody>${G.map(g=>`<tr class="${g.cancelled?'cx':''} ${g.date<today?'past':''}">
-      <td>${fmtD(g.date)}</td><td>${g.time?t12(g.time):'<span class="warn">TBD</span>'}</td><td><b>${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</b>${g.cancelled?' <span class="tagx">cancelled</span>':''}${g.note?`<div class="small">${esc(g.note)}</div>`:''}</td>
+      <td>${fmtD(g.date)}</td><td>${g.time?t12(g.time):'<span class="warn">TBD</span>'}</td><td><b>${P2P_LOGO_IMG(g.opp,{grade:TEAMS[H.k].grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</b>${g.cancelled?' <span class="tagx">cancelled</span>':''}${g.note?`<div class="small">${esc(g.note)}</div>`:''}</td>
       <td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
       <td>${g.us!==''&&g.us!=null&&g.them!==''&&g.them!=null?`<b>${+g.us>+g.them?'W':+g.us<+g.them?'L':'T'}</b> ${esc(g.us)}-${esc(g.them)}`:`<button class="btn ghost sm" data-gs="${esc(g.id)}">Score</button>`}</td>
       <td class="nw"><button class="btn ghost sm" data-ge="${esc(g.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games yet. Add them as the league posts the bracket.</p>'}

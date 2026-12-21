@@ -110,7 +110,7 @@ RENDER.game=function(){const k=H.k,t=T(),G=gdGames(k);const gid=GD.k===k&&G.some
   const N=ids.length,hiS=Math.ceil(QS.reduce((a,q)=>a+sitSq(q),0)/Math.max(1,N));function sitSq(q){return sitQuota(N)[q]}
   const badCell=(id,q)=>{const s=sit[id]||{};const n=QS.filter(x=>s[x]==='S').length;return s[q]==='S'&&((q===1&&allPlay(N)&&N<=2*SIDE)||n>hiS)};
   $('main').innerHTML=`<div class="panel"><h2>Game day <span class="r">${esc(t.short)} ${esc(t.grade)}</span></h2>
-    <div class="gpick">${G.map(x=>`<button class="gp ${x.id===gid?'on':''}" data-gid="${esc(x.id)}"><b>${x.ha==='AWAY'?'@':'vs'} ${esc(x.opp||'TBD')}</b><span>${fmtD(x.date)}${x.time?' · starts '+t12(x.time):''}${x.field?' · Field '+esc(x.field):''}</span></button>`).join('')}</div></div>
+    <div class="gpick">${G.map(x=>`<button class="gp ${x.id===gid?'on':''}" data-gid="${esc(x.id)}"><b>${P2P_LOGO_IMG(x.opp,{grade:t.grade})}${x.ha==='AWAY'?'@':'vs'} ${esc(x.opp||'TBD')}</b><span>${fmtD(x.date)}${x.time?' · starts '+t12(x.time):''}${x.field?' · Field '+esc(x.field):''}</span></button>`).join('')}</div></div>
    <div class="g2w"><div>
    <div class="panel"><h2>Who’s here <span class="r">${ids.length} of ${R.length}</span></h2>
      ${R.length?`<div class="att">${R.map(p=>{const x=rsvpFind(M,p.n);return `<button class="${out.includes(p.id)?'out':''}" data-att="${esc(p.id)}">${p.num?'#'+esc(p.num)+' ':''}${esc(p.n)}${x?`<span class="r">${x.s==='y'?'✔':x.s==='m'?'?':'✕'}</span>`:''}</button>`}).join('')}</div>
@@ -201,7 +201,7 @@ function printLineup(k,g,ids,sit){const {t,opp,date}=gHead(k,g);const N=ids.leng
   const div=({'K/1':'Kinder/1st Grade','1/2':'1st/2nd Grade','3/4':'3rd/4th Grade','5/6':'5th/6th Grade','7/8':'7th/8th Grade'})[t.grade]||t.label||'';const divL=div&&t.girls?div+' Girls':div;
   const one=`<div class="lc"><h1>Pylon-2-Pylon Youth Flag Football</h1><h2>Line Up Card</h2>
     <div class="ln"><b>Date</b><span>${esc(date)}</span></div><div class="ln"><b>Team Name</b><span>${esc(t.name)}</span></div>
-    <div class="ln"><b>Coach’s Name</b><span>${esc(coach)}</span></div><div class="ln"><b>Opponent</b><span>${esc(opp)}</span></div>
+    <div class="ln"><b>Coach’s Name</b><span>${esc(coach)}</span></div><div class="ln"><b>Opponent</b><span>${P2P_LOGO_IMG(opp,{grade:t.grade})}${esc(opp)}</span></div>
     <div class="ln dv"><b>Division</b><span>${esc(divL)}</span></div>
     ${ap?'<div class="key">O = OFFENSE · D = DEFENSE · AP = ALL PLAY</div>':''}
     <table class="rs"><thead><tr><th class="nm" rowspan="2">PRINT PLAYERS’ NAME</th><th class="no" rowspan="2">Player No.</th><th colspan="4" class="qh">Quarters Did Not Play</th></tr><tr>${QS.map(q=>`<th class="q">${q}</th>`).join('')}</tr></thead>
@@ -236,7 +236,7 @@ function printPlan(k,g,ids,sit,pos,plan){const {t,opp,date,start,field}=gHead(k,
 let h2cP=null;
 function loadH2C(){if(window.html2canvas)return Promise.resolve();if(!h2cP)h2cP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';s.onload=res;s.onerror=()=>{h2cP=null;rej(new Error('Couldn’t load the picture maker.'))};document.head.appendChild(s)});return h2cP}
 function parentCardHtml(k,g,note){const t=TEAMS[k],arr=+((H.tinfo[k]||{}).arrive||0);const ab=g.time&&arr?t12(addMin(g.time,-arr)):'';
-  return `<div class="pc" style="--c1:${t.c1};--c2:${t.c2};--on1:${t.on1}"><div class="pc-top"><img src="../${t.path}/logo.png" alt=""><div><div class="pc-k">${esc(t.short)} ${esc(t.grade)} · Game night</div><div class="pc-o">${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</div></div></div>
+  return `<div class="pc" style="--c1:${t.c1};--c2:${t.c2};--on1:${t.on1}"><div class="pc-top"><img src="../${t.path}/logo.png" alt=""><div><div class="pc-k">${esc(t.short)} ${esc(t.grade)} · Game night</div><div class="pc-o">${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</div></div></div>
     <div class="pc-d">${esc(longD(g.date))}</div>
     <div class="pc-row"><div><span>Starts</span><b>${g.time?esc(t12(g.time)):'TBD'}</b></div>${ab?`<div><span>Arrive by</span><b>${esc(ab)}</b></div>`:''}${g.field?`<div><span>Field</span><b>${esc(g.field)}</b></div>`:''}</div>
     <div class="pc-v">📍 ${esc(g.loc||P2P_VENUE)}, Temecula</div>
@@ -248,7 +248,7 @@ const PCCSS=`.pc{width:1080px;height:1350px;box-sizing:border-box;padding:80px 7
  .pc-v{font-family:Arial,sans-serif;font-size:40px;font-weight:700}.pc-n{font-family:Arial,sans-serif;font-size:42px;line-height:1.3;background:var(--c1);color:var(--on1);border-radius:24px;padding:26px 32px;font-weight:700}
  .pc-f{margin-top:auto;font-family:Arial,sans-serif;font-size:30px;color:rgba(255,255,255,.7)}`;
 async function parentCard(k,g,note){const t=TEAMS[k];const ov=document.createElement('div');ov.className='alertov';
-  ov.innerHTML=`<div class="alertbox" style="max-width:560px"><div class="ak" style="color:var(--turfdk)">Parent game-night card</div><h3>${esc(t.short)} ${esc(t.grade)} ${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</h3>
+  ov.innerHTML=`<div class="alertbox" style="max-width:560px"><div class="ak" style="color:var(--turfdk)">Parent game-night card</div><h3>${esc(t.short)} ${esc(t.grade)} ${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${esc(g.opp||'TBD')}</h3>
     <div id="pcPrev" style="text-align:center;color:var(--mute)">Making the picture…</div>
     <div class="f" style="margin-top:10px"><label for="pcT">Headline for News</label><input id="pcT" value="${esc(`🏈 Game night: ${fmtD(g.date)}, starts ${g.time?t12(g.time):'TBD'}`)}"></div>
     <div class="btnrow"><button class="btn" id="pcPost" disabled>Post to News + alert</button><button class="btn ghost" id="pcShare" disabled>Share / save</button><button class="btn ghost" id="pcX">Close</button><span class="small" id="pcM"></span></div></div>`;
