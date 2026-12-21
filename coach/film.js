@@ -26,7 +26,7 @@ function fmGuess(v){const t=`${v.pl||''} ${v.title||''}`,o={};
   if(!o.sport&&o.date){const mo=pd(o.date).getMonth()+1;o.sport=[3,4,5,9,10,11].includes(mo)?'fb':[1,2,6,7,12].includes(mo)?'bb':''}
   o.season=fmSeasonOf(o.sport,o.date);
   const dv=/\b([1357])\s*[\/-]\s*([2468])\b/.exec(t);o.div=dv?`${dv[1]}/${dv[2]}`:'';
-  const op=/(?:\bvs\.?|\bv\.|\bversus|@|\bagainst)\s+([A-Za-z0-9' &.-]+?)(?=\s*(?:\d{1,2}[\/.-]\d|[-–|(,]|\bgame\b|\bhalf\b|\bfull\b|$))/i.exec(v.title||'');o.opp=op?op[1].replace(/^the\s+/i,'').trim():'';
+  const op=/(?:\bvs\.?|\bv\.|\bversus|@|\bagainst)\s+([A-Za-z0-9' &.-]+?)(?=\s*(?:\d{1,2}[\/.-]\d|[-–|(,]|\bgame\b|\b(?:1st|2nd|first|second)\s+half\b|\bhalf\b|\bfull\b|\b(?:q|quarter\s*)[1-4]\b|\b[1-4](?:st|nd|rd|th)\s+(?:q|quarter)\b|\bhighlights?\b|\bscrimmage\b|$))/i.exec(v.title||'');o.opp=op?op[1].replace(/^the\s+/i,'').trim():'';
   const sc=/\b(\d{1,3})\s*[-–]\s*(\d{1,3})\b(?![\/.-]\d)/.exec((v.title||'').replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g,''));if(sc){o.us=sc[1];o.them=sc[2]}
   o.part=/1st half|first half|\bh1\b/i.test(t)?'1st half':/2nd half|second half|\bh2\b/i.test(t)?'2nd half':/highlight/i.test(t)?'Highlights':'Full game';
   const tm=/(buff?alo(?:e?s)?|buffs|nuggets|lakers|bears|longhorns)/i.exec(t);o.team=tm?({buffs:'Buffaloes',nuggets:'Nuggets',lakers:'Lakers',bears:'Bears',longhorns:'Longhorns'}[tm[1].toLowerCase()]||'Buffaloes'):'';
@@ -122,21 +122,24 @@ function fmCfgDlg(){const P=FM_CFG().players;
 // Runs in the coach's browser with their own YouTube Data API key (kept on this device only).
 async function fmYT(path,params){const u=new URL('https://www.googleapis.com/youtube/v3/'+path);Object.entries(Object.assign({key:LS.get('ytkey','')},params)).forEach(([k,v])=>u.searchParams.set(k,v));
   const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('YouTube said '+r.status));return j}
+// Playlist IDs from any link: youtube.com/playlist?list=…, watch?v=…&list=…, studio.youtube.com/playlist/…/videos, or a bare PL… id.
+function fmPlIds(t){return [...new Set([...String(t||'').matchAll(/(?:list=|\/playlist\/)([A-Za-z0-9_-]{10,})|\b((?:PL|UU|OL|FL)[A-Za-z0-9_-]{10,})\b/g)].map(m=>m[1]||m[2]))]}
 async function fmYTAll(path,params){let out=[],tok='';for(let i=0;i<40;i++){const j=await fmYT(path,Object.assign({maxResults:50},params,tok?{pageToken:tok}:{}));out=out.concat(j.items||[]);tok=j.nextPageToken;if(!tok)break}return out}
 function fmImportView(){const I=FM.imp;
   if(I.step==='key'){$('main').innerHTML=`<div class="panel"><h2>Import from YouTube</h2>
      <p class="small">The Hub reads your channel’s playlists with a YouTube Data API key. The key stays in this browser only. One-time setup in the Google Cloud console (project <b>mvyb-hoops</b>): APIs &amp; Services → Library → enable <b>YouTube Data API v3</b>; then Credentials → Create credentials → API key; restrict it to that API and to the website <code>the-ranch-hoops.github.io/*</code>.</p>
      <div class="f"><label for="fiKey">API key</label><input id="fiKey" value="${esc(LS.get('ytkey',''))}" autocomplete="off"></div>
      <div class="f"><label for="fiCh">Channel ID or link (starts with UC…)</label><input id="fiCh" value="${esc(LS.get('ytch',''))}"></div>
-     <div class="f"><label for="fiPl">Or playlist links, one per line (for unlisted playlists)</label><textarea id="fiPl" rows="3">${esc(LS.get('ytpl',''))}</textarea></div>
+     <div class="f"><label for="fiPl">Or playlist links, one per line (YouTube or YouTube Studio links both work)</label><textarea id="fiPl" rows="3">${esc(LS.get('ytpl',''))}</textarea></div>
      <p class="small">Public playlists show up from the channel. Unlisted playlists need their links. Private playlists and private videos can’t be read with a key: make them unlisted first (YouTube Studio → Playlists → Visibility).</p>
      <div class="btnrow"><button class="btn" id="fiGo">Find my playlists</button><button class="btn ghost" id="fiX">Cancel</button><span class="small" id="fiMsg">${esc(I.err||'')}</span></div></div>`;
     $('fiX').onclick=()=>{FM.imp=null;renderAll()};
     $('fiGo').onclick=async()=>{LS.set('ytkey',$('fiKey').value.trim());const ch=(/(UC[A-Za-z0-9_-]{22})/.exec($('fiCh').value)||[])[1]||'';LS.set('ytch',ch);LS.set('ytpl',$('fiPl').value);$('fiMsg').textContent='Reading YouTube…';
       try{let pls=[];if(ch){pls=(await fmYTAll('playlists',{part:'snippet,contentDetails',channelId:ch})).map(p=>({id:p.id,t:p.snippet.title,n:p.contentDetails.itemCount}));
           const c=await fmYT('channels',{part:'contentDetails',id:ch});const up=c.items&&c.items[0]&&c.items[0].contentDetails.relatedPlaylists.uploads;if(up)pls.push({id:up,t:'All public uploads',n:''})}
-        const ids=($('fiPl').value.match(/list=([A-Za-z0-9_-]+)/g)||[]).map(x=>x.slice(5)).filter(id=>!pls.some(p=>p.id===id));
-        if(ids.length){const j=await fmYT('playlists',{part:'snippet,contentDetails',id:ids.join(',')});(j.items||[]).forEach(p=>pls.push({id:p.id,t:p.snippet.title,n:p.contentDetails.itemCount}))}
+        const ids=fmPlIds($('fiPl').value).filter(id=>!pls.some(p=>p.id===id));
+        if(ids.length){const j=await fmYT('playlists',{part:'snippet,contentDetails',id:ids.join(',')});(j.items||[]).forEach(p=>pls.push({id:p.id,t:p.snippet.title,n:p.contentDetails.itemCount}));
+          const miss=ids.filter(id=>!(j.items||[]).some(p=>p.id===id));if(miss.length&&!pls.length)throw new Error('YouTube didn’t return that playlist. If it’s Private, make it Unlisted (YouTube Studio → Playlists → the playlist → Visibility), then try again.')}
         if(!pls.length)throw new Error('No playlists found. Check the channel ID, or paste playlist links.');
         FM.imp={step:'pick',pls:pls.map(p=>Object.assign(p,{on:p.t!=='All public uploads'}))};renderAll()}catch(e){FM.imp.err=e.message;renderAll()}};return}
   if(I.step==='pick'){$('main').innerHTML=`<div class="panel"><h2>Import from YouTube <span class="r">pick playlists</span></h2>
