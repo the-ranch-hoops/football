@@ -1,0 +1,29 @@
+{
+ "name": "Longhorns 3/4 Girls Flag Football",
+ "short_name": "Longhorns",
+ "description": "Texas Longhorns · P2P flag football, Spring 2027 · schedule, news and RSVPs",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#BF5700",
+ "theme_color": "#BF5700",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

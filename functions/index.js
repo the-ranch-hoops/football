@@ -13,8 +13,8 @@ const db = admin.firestore();
 
 const SITE = 'https://the-ranch-hoops.github.io/football/';
 // Keep in step with app/teams.js.
-const PATH = { fbears: 'bears', fbuf34: 'buffs34', fbuf56: 'buffs56' };
-const SHORT = { fbears: 'Bears 1/2', fbuf34: 'Buffaloes 3/4', fbuf56: 'Buffaloes 5/6' };
+const PATH = { fbears: 'bears', fbuf34: 'buffs34', fbuf56: 'buffs56', flong: 'longhorns' };
+const SHORT = { fbears: 'Bears 1/2', fbuf34: 'Buffaloes 3/4', fbuf56: 'Buffaloes 5/6', flong: 'Longhorns 3/4 Girls' };
 const REGION = 'us-west2';
 const isFb = t => Object.prototype.hasOwnProperty.call(PATH, t);
 

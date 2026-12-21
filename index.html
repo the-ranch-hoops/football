@@ -8,5 +8,5 @@ h1{font:900 40px/1 'Saira Extra Condensed',Impact,sans-serif;text-transform:uppe
 .co{display:block;text-align:center;margin-top:26px;color:#5c6066;font-size:14px}@media(prefers-color-scheme:dark){body{background:#111412;color:#eee}p,.co{color:#aaa}}</style></head>
 <body><main><h1>P2P Flag Football</h1><p>Spring 2027 team apps for parents and guardians. Games are Fridays at Patricia H. Birdsall Sports Park in Temecula. Pick your player’s team.</p>
 <div id="list"></div><a class="co" href="coach/">Coaches’ Hub →</a></main>
-<script src="app/teams.js"></script>
+<script src="app/teams.js?v=20261223a"></script>
 <script>document.getElementById('list').innerHTML=P2P_ORDER.map(k=>{const t=P2P_TEAMS[k];return `<a class="tm" href="${t.path}/" style="--bg:${t.c2};--c1:${t.c1}"><img src="${t.path}/logo.png" alt=""><div><b>${t.short}</b><span>${t.label}</span></div></a>`}).join('')</script></body></html>

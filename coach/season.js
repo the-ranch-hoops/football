@@ -7,9 +7,9 @@ const SV={docs:null,err:'',site:LS.get('sv.site','Temecula'),div:LS.get('sv.div'
 function svStart(){if(SV.on)return;SV.on=true;
   FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(H.view==='season')renderSoon()},
     e=>{SV.docs=[];SV.err=e&&e.code==='permission-denied'?'rules':'error';if(H.view==='season')renderAll()})}
-// '3/4' → the league's '3rd/4th Grade' (the coed division, not Girls).
-function svDivFor(divs,grade){const [x,y]=String(grade||'').split('/');const ord=n=>n+(['th','st','nd','rd'][+n]||'th');
-  const want=`${ord(x)}/${ord(y)}`.toLowerCase();return divs.find(d=>String(d).toLowerCase().startsWith(want)&&!/girl/i.test(d))}
+// '3/4' → the league's '3rd/4th Grade' (the coed division); the Longhorns (girls:true) get the Girls division.
+function svDivFor(divs,grade,girls){const [x,y]=String(grade||'').split('/');const ord=n=>n+(['th','st','nd','rd'][+n]||'th');
+  const want=`${ord(x)}/${ord(y)}`.toLowerCase();return divs.find(d=>String(d).toLowerCase().startsWith(want)&&!/girl/i.test(d)===!girls)}
 function svRec(r){return `${r.w||0}-${r.l||0}${r.t?'-'+r.t:''}`}
 RENDER.season=function(){svStart();const D=SV.docs;
   if(D==null){$('main').innerHTML='<div class="panel">Loading league data…</div>';return}
@@ -21,7 +21,7 @@ RENDER.season=function(){svStart();const D=SV.docs;
   // Our teams play in Temecula: show it first; fall back to both cities if a season has no Temecula data yet.
   if(SV.site!=='all'&&!sites.includes(SV.site))SV.site=sites.includes('Temecula')?'Temecula':'all';
   const divs=[...new Set(S.filter(d=>SV.site==='all'||d.site===SV.site).map(d=>d.div))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
-  if(!divs.includes(SV.div))SV.div=svDivFor(divs,T().grade)||divs[0];
+  if(!divs.includes(SV.div))SV.div=svDivFor(divs,T().grade,T().girls)||divs[0];
   const L=S.filter(d=>(SV.site==='all'||d.site===SV.site)&&d.div===SV.div);
   const synced=Math.max(...S.map(d=>d.syncedAt||0));
   $('main').innerHTML=`<div class="panel"><h2>Season · P2P league <span class="r">${synced?'synced '+new Date(synced).toLocaleString():''}</span></h2>
