@@ -1,0 +1,57 @@
+# Deploys the football push-alert code (functions/, Firebase codebase "football") whenever it changes on main.
+# It deploys ONLY the football codebase: never the basketball functions and never firestore.rules
+# (the rules are shared with MVYB basketball and are published by hand; see shared/RULES-CHANGE.md).
+# Needs one repo secret: FIREBASE_SERVICE_ACCOUNT (the same "github-deployer" key the basketball repo uses).
+# Until that secret exists, this job just skips.
+name: Deploy football alerts (Firebase functions)
+on:
+  push:
+    branches: [main]
+    paths: ['functions/**', 'firebase.json']
+  workflow_dispatch:
+concurrency: deploy-football-functions
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for the deploy key
+        id: key
+        env: { SA: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+        run: if [ -n "$SA" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "No FIREBASE_SERVICE_ACCOUNT secret yet, skipping."; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok
+        with: { node-version: 22 }
+      - name: Install function packages
+        if: steps.key.outputs.ok
+        run: cd functions && npm install --no-audit --no-fund
+      - name: Sign in to Google
+        if: steps.key.outputs.ok
+        env: { SA: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+        run: |
+          # Copying from a terminal can add line breaks where long lines wrapped; strip those out.
+          python3 - <<'PY'
+          import os, json, base64
+          raw = os.environ['SA'].replace('\r', '').strip()
+          if not raw.startswith('{'):
+              raw = base64.b64decode(raw).decode()
+          out, ins, esc = [], False, False
+          for ch in raw:
+              if ins:
+                  if esc: esc = False
+                  elif ch == '\\': esc = True
+                  elif ch == '"': ins = False
+                  elif ch == '\n': continue
+              elif ch == '"': ins = True
+              out.append(ch)
+          k = json.loads(''.join(out))
+          assert k.get('type') == 'service_account' and 'BEGIN PRIVATE KEY' in k['private_key'], 'That does not look like a service account key'
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'sa.json')
+          open(path, 'w').write(json.dumps(k))
+          open(os.environ['GITHUB_ENV'], 'a').write('GOOGLE_APPLICATION_CREDENTIALS=' + path + '\n')
+          print('Key OK for', k['client_email'])
+          PY
+      - name: Deploy (football codebase only)
+        if: steps.key.outputs.ok
+        run: npx --yes firebase-tools@14 deploy --only functions:football --project mvyb-hoops --force --non-interactive

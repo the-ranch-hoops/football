@@ -1,0 +1,3 @@
+{
+  "functions": [{ "source": "functions", "codebase": "football", "runtime": "nodejs22" }]
+}
