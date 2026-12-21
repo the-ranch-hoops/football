@@ -20,7 +20,8 @@ Team names are placeholders until the spring teams are assigned in January: chan
 - `coach/` the Coaches' Hub: `hub.js` (sign-in, publishing, Schedule, Roster, Coaches, Chat), `parents.js`,
   `gameday.js` (sit grid, positions, lineup card, game plan, parent card), `practice.js` (practice planner,
   work-on notes, drill library), `playbook.js` (numbered plays, defensive calls and line checks with drawable
-  field diagrams, call sheet and play cards), `season.js` (league baseline, Temecula by default).
+  field diagrams, call sheet and play cards), `season.js` (league baseline, Temecula by default, and the Players cross-reference: any name or pasted list
+  against every synced P2P roster, plus our basketball rosters for league admins).
 - `functions/` football Cloud Functions (codebase `football`, all names start with `fb`): phone alerts for posts,
   game-day reminders, chat, private messages, coach messages and join requests.
 - `shared/` the Firestore rules change football needs. See `shared/RULES-CHANGE.md`.
@@ -29,6 +30,8 @@ Team names are placeholders until the spring teams are assigned in January: chan
   for the Hub's Season tab. Runs Friday night and Saturday morning, or by hand from the Actions tab. It picks up
   any season the site lists, so Spring 2027 appears on its own once the league posts the divisions.
   Rosters are kids' names: they live only in Firestore (coach-only), never in this public repo.
+  Seasons are never lost: if the league later shows an archived season empty, the sync keeps the saved rosters,
+  coaches, games and standings, so past seasons stay available for cross-referencing new rosters.
 
 ## How data flows
 
