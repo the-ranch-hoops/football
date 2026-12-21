@@ -48,7 +48,7 @@ RENDER.playbook=function(){const k=H.k,t=T();pbSub(k);
   PB.open=null;
   if(!all.length){const seed=PB_SEED[k];$('main').innerHTML=`<div class="panel"><h2>Playbook <span class="r">${esc(t.short)} ${esc(t.grade)}</span></h2>
      <p>Bring in your plays: import a play file (your Fall 2026 binder comes as one), start from the Fall 2026 Film Pad list${seed?` (${seed.length} numbered plays, ${PB_COVS.length} defensive calls, ${PB_CHECKS.length} line checks)`:''}, or draw your first play.</p>
-     <div class="btnrow"><label class="btn">⬆ Import a play file<input type="file" id="pbImp" accept=".json,application/json" hidden></label>${seed?`<button class="btn ghost" id="pbSeed">Load the Film Pad list</button>`:`<button class="btn ghost" id="pbSeed">Add the defensive calls and line checks</button>`}<button class="btn ghost" id="pbNew">+ New play</button></div></div>`;
+     <div class="btnrow"><label class="btn">⬆ Import plays (Playmaker PDF or play file)<input type="file" id="pbImp" accept=".json,.pdf,application/json,application/pdf" hidden></label>${seed?`<button class="btn ghost" id="pbSeed">Load the Film Pad list</button>`:`<button class="btn ghost" id="pbSeed">Add the defensive calls and line checks</button>`}<button class="btn ghost" id="pbNew">+ New play</button></div></div>`;
     $('pbSeed').onclick=()=>pbSave(k,pbSeed(k),1);$('pbNew').onclick=()=>pbNew(k);$('pbImp').onchange=e=>pbImport(k,e.target.files[0]);return}
   const s=PB.side,cats=s==='X'||s==='S'?[]:pbCats(k,s);if(PB.cat&&!cats.includes(PB.cat))PB.cat='';
   const L=pbList(k);const sideAll=all.filter(p=>s==='X'?p.side==='X':p.side===(s==='S'?'O':s));const drawn=sideAll.filter(pbDrawn).length;
@@ -58,7 +58,7 @@ RENDER.playbook=function(){const k=H.k,t=T();pbSub(k);
       ${cats.map(c=>`<button class="pbcat ${PB.cat===c?'on':''}" data-pbc="${esc(c)}"><i style="background:${pbCatCol(k,s,c)}"></i>${esc(c)}<b>${all.filter(p=>p.side===s&&(p.cats||[]).includes(c)).length}</b></button>`).join('')}
       ${s!=='D'?`<button class="pbcat ${s==='S'?'on':''}" data-pbs="S">💡 Suggested plays<b>${typeof PB_SUGG!=='undefined'?PB_SUGG.length:''}</b></button>`:''}
       ${s!=='D'?`<button class="pbcat ${s==='X'?'on':''}" data-pbs="X">Line checks / audibles<b>${all.filter(p=>p.side==='X').length}</b></button>`:''}
-      <div class="pbsb"><button class="btn ghost sm" id="pbCatEd">✎ Edit categories</button><label class="btn ghost sm">⬆ Import<input type="file" id="pbImp" accept=".json,application/json" hidden></label><button class="btn ghost sm" id="pbExp">⬇ Export</button></div></aside>
+      <div class="pbsb"><button class="btn ghost sm" id="pbCatEd">✎ Edit categories</button><label class="btn ghost sm">⬆ Import<input type="file" id="pbImp" accept=".json,.pdf,application/json,application/pdf" hidden></label><button class="btn ghost sm" id="pbExp">⬇ Export</button></div></aside>
     <section>${s==='S'?pbSuggHtml(k):`<div class="pbtop"><input id="pbQ" data-live="1" value="${esc(PB.q)}" placeholder="Search number, name or tag"><button class="btn ghost sm" id="pbPrint">🖨 Print</button><span class="small">${drawn} of ${sideAll.length} drawn</span></div>
      ${s==='D'?`<p class="small">Rush add-ons for any call: ${PB_RUSH.map(esc).join(' · ')}. The gold line in the editor is the ${pbRush(k)}-yard rush mark.</p>`:''}
      <div class="pbgrid"><button class="pbc pbnew" id="pbNew"><span>+</span>NEW ${s==='D'?'DEFENSIVE':s==='X'?'LINE CHECK':'OFFENSIVE'} PLAY</button>
@@ -217,7 +217,7 @@ function pbModalClose(){const m=$('pbModal');if(m)m.style.display='none'}
 function pbExport(k){const d=pbDoc(k);const blob=new Blob([JSON.stringify({format:'hub-playbook',v:1,team:k,exported:new Date().toISOString(),cats:d.cats||{},plays:d.plays||[]},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${TEAMS[k].short}-${TEAMS[k].grade.replace('/','-')}-playbook.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 // Import a play file: plays with the same number and name (or the same name) are updated, the rest are added.
-async function pbImport(k,file){if(!file)return;let J;try{J=JSON.parse(await file.text())}catch(e){toast('That file isn’t a play file.');return}
+async function pbImport(k,file){if(!file)return;if(/\.pdf$/i.test(file.name)||file.type==='application/pdf')return pbImportPdf(k,file);let J;try{J=JSON.parse(await file.text())}catch(e){toast('That file isn’t a play file.');return}
   if(J.team&&J.team!==k&&TEAMS[J.team]&&!confirm(`This file is for ${TEAMS[J.team].short} ${TEAMS[J.team].grade}. Import it into ${TEAMS[k].short} ${TEAMS[k].grade} anyway?`))return;
   const inc=(J.plays||[]).filter(p=>p&&p.name);if(!inc.length){toast('No plays in that file.');return}
   const cur=(pbDoc(k).plays||[]).slice();const nk=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();let upd=0,add=0;
@@ -227,6 +227,38 @@ async function pbImport(k,file){if(!file)return;let J;try{J=JSON.parse(await fil
     else{cur.push(Object.assign({id:rid()},clean));add++}});
   const C=Object.assign({O:[],D:[]},pbDoc(k).cats||{});['O','D'].forEach(s=>{((J.cats||{})[s]||[]).forEach(c=>{if(!C[s].includes(c))C[s].push(c)})});
   await pbPut(k,{plays:cur,cats:C},1);toast(`Imported: ${add} new, ${upd} updated.`);renderAll()}
+
+/* ---------- import a Playmaker X PDF (pmxpdf.js reads the vector drawings) ----------
+   Plays whose name matches one you have get its drawing (numbers stay locked); the rest can come in unnumbered. */
+async function pbImportPdf(k,file){
+  pbModal('Import a Playmaker PDF',`<p id="pbPdfS">Reading ${esc(file.name)}…</p><div class="pbprog"><i id="pbPdfB" style="width:0"></i></div>`);
+  let got;try{if(!window.pdfjsLib)throw new Error('The PDF reader didn’t load. Check your connection and try again.');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    got=pmxBest(await pmxPdfRead(pdfjsLib,new Uint8Array(await file.arrayBuffer()),(n,N)=>{const b=$('pbPdfB'),t=$('pbPdfS');if(b)b.style.width=(100*n/N)+'%';if(t)t.textContent=`Reading page ${n} of ${N}…`}))}
+  catch(e){$('pbPdfS').textContent='Couldn’t read that PDF: '+(e&&e.message||e);return}
+  if(!got.length){$('pbPdfS').innerHTML='No plays found. In Playmaker X, use Print and pick a <b>Playbooks</b> style (one play per gray title bar), then Save as PDF.';return}
+  const cur=pbPlays(k);const nk=pmxKey;const taken=new Set();const match=new Map();
+  cur.forEach(p=>{const side=p.side==='D'?'D':'O';const g=got.find(r=>r.side===side&&!taken.has(r)&&nk(r.name)===nk(p.name));if(g){match.set(p.id,g);taken.add(g)}});
+  // Plays with no exact match: one PDF play whose name holds every word of yours (QUADS XX OPTIONS → Quads - XX - RADDISH/LETTUCE OPTIONS).
+  cur.forEach(p=>{if(match.has(p.id)||p.side==='X')return;const w=nk(p.name).split(' ').filter(Boolean);if(!w.length)return;const side=p.side==='D'?'D':'O';
+    const c=got.filter(r=>r.side===side&&!taken.has(r)&&w.every(x=>nk(r.name).split(' ').includes(x)));if(c.length===1){match.set(p.id,c[0]);taken.add(c[0])}});
+  const M=cur.filter(p=>match.has(p.id));const drawn=M.filter(pbDrawn).length;const rest=got.filter(r=>!taken.has(r));
+  const fuzzy=M.filter(p=>nk(p.name)!==nk(match.get(p.id).name));
+  const still=cur.filter(p=>p.side!=='X'&&p.num!==''&&p.num!=null&&!pbDrawn(p)&&!match.has(p.id));
+  $('pbPdfS').parentElement.innerHTML=`<p><b>${got.length}</b> plays in the PDF${got.some(r=>r.side==='D')?` (${got.filter(r=>r.side==='D').length} defense)`:''}.</p>
+    <p><b>${M.length}</b> match plays you already have${drawn?`, ${drawn} of them already drawn`:''}. Their numbers and names stay as they are.</p>
+    ${fuzzy.length?`<p class="small">Matched by close name: ${fuzzy.map(p=>`${esc(String(p.num||''))} ${esc(p.name)} → ${esc(match.get(p.id).name)}`).join(' · ')}</p>`:''}
+    ${drawn?`<label class="pbck"><input type="checkbox" id="pbPdfR"> Replace the ${drawn} drawing${drawn===1?'':'s'} you already have</label>`:''}
+    ${rest.length?`<label class="pbck"><input type="checkbox" id="pbPdfA" checked> Add the other ${rest.length} as unnumbered plays in “Playmaker library”</label>`:''}
+    ${still.length?`<p class="small">Still not drawn after this (no play with that name in the PDF): ${still.map(p=>`${esc(String(p.num))} ${esc(p.name)}`).join(' · ')}</p>`:''}
+    <div class="btnrow"><button class="btn" id="pbPdfGo">Import</button><button class="btn ghost" id="pbPdfNo">Cancel</button></div>`;
+  $('pbPdfNo').onclick=pbModalClose;
+  $('pbPdfGo').onclick=async()=>{const rep=$('pbPdfR')&&$('pbPdfR').checked,addR=$('pbPdfA')&&$('pbPdfA').checked;let upd=0,add=0;
+    const plays=(pbDoc(k).plays||[]).map(p=>{const g=match.get(p.id);if(!g||(pbDrawn(p)&&!rep))return p;upd++;return Object.assign({},p,{dg:g.dg})});
+    const C=Object.assign({O:[],D:[]},pbDoc(k).cats||{});
+    if(addR)rest.forEach(r=>{plays.push({id:rid(),num:'',name:r.name.toUpperCase(),side:r.side,cats:['Playmaker library'],tag:'',desc:'From the Playmaker X PDF.',reads:'',dg:r.dg});add++;
+      const s=r.side==='D'?'D':'O';C[s]=C[s]||[];if(!C[s].includes('Playmaker library'))C[s].push('Playmaker library')});
+    await pbPut(k,{plays,cats:C},1);pbModalClose();toast(`From the PDF: ${upd} drawn, ${add} added.`);renderAll()}}
 
 /* ---------- print (Playmaker X styles) ---------- */
 const PB_PRINT=[['wb','Wristband diagrams'],['wbl','Wristband list'],['cs','Call sheet diagrams'],['csl','Call sheet list'],['book1','Playbook: 1 play a page'],['book1n','Playbook: notes below'],['book1s','Playbook: notes on the side'],['book2','Playbook: 2 a page'],['scout','Scout cards'],['tree','Route tree']];
