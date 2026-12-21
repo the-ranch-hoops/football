@@ -49,7 +49,7 @@ function minsOf(a,b){if(!a||!b)return 60;const [h1,m1]=a.split(':').map(Number),
 // A plan for the practice length, with flexible blocks swapped toward open work-on notes.
 function prSuggest(k,len){const tags=openTagsOf(k),used=[];const sc=len/PTPL.reduce((a,b)=>a+b.m,0);
   const P=PTPL.map(b=>({d:b.d,m:Math.max(2,Math.round(b.m*sc)),note:'',cat:b.cat,flex:b.flex}));
-  tags.forEach(tag=>{const have=P.find(b=>(DR(k,b.d).tags||[]).includes(tag));if(have){have.note=have.note?have.note+', '+tag:'Work-on: '+tag;have.lock=1;used.push(tag);return}const c=DRILLS.find(x=>x.tags.includes(tag)&&!P.some(b=>b.d===x.id));if(!c)return;
+  tags.forEach(tag=>{const have=P.find(b=>(DR(k,b.d).tags||[]).includes(tag));if(have){have.note=have.note?have.note+', '+tag:'Work-on: '+tag;have.lock=1;used.push(tag);return}const c=DRILLS.find(x=>x.tags.includes(tag)&&drFits(k,x)&&!P.some(b=>b.d===x.id))||DRILLS.find(x=>x.tags.includes(tag)&&!P.some(b=>b.d===x.id));if(!c)return;
     const slot=P.find(b=>b.flex&&b.cat===c.cat&&!b.lock)||P.find(b=>b.flex&&!b.lock&&b.cat!=='team');if(slot){slot.d=c.id;slot.cat=c.cat;slot.lock=1;slot.note='Work-on: '+tag;used.push(tag)}});
   const tot=P.reduce((a,b)=>a+b.m,0);if(tot!==len){const t=P.find(b=>b.cat==='team')||P[P.length-1];t.m=Math.max(2,t.m+len-tot)}
   PR.msg=tags.length?(used.length?'Built around: '+used.join(', ')+'.':'Your open notes are already covered.'):'No open work-on notes yet, so this is the standard plan.';
@@ -72,8 +72,8 @@ RENDER.practice=function(){const k=H.k,t=T();prSub(k);if(typeof pbSub==='functio
     <div class="btnrow"><button class="btn sm" id="nAdd">Save note</button><span class="small">Tags are optional; words like “catch” or “rush” are picked up.</span></div>
     ${tags.length?`<p class="small" style="margin-top:8px"><b>Open:</b> ${tags.map(esc).join(' · ')}</p>`:''}
     ${notes.length?notes.slice(0,30).map(n=>`<div class="note ${n.done?'done':''}"><div><div>${esc(n.text)}</div><div class="small">${esc(n.who||'Coach')} · ${new Date(n.at).toLocaleDateString(undefined,{month:'numeric',day:'numeric'})}${noteTagsOf(n).length?' · '+noteTagsOf(n).map(esc).join(', '):''}</div></div><div class="btnrow" style="margin:0"><button class="btn ghost sm" data-nd="${esc(n.id)}">${n.done?'Reopen':'Done'}</button><button class="btn ghost sm" data-nx="${esc(n.id)}">✕</button></div></div>`).join(''):'<p class="small">No notes yet. Jot what you see at games and practices; the planner leans on them.</p>'}</div>
-    <div class="panel"><h2>Drill library <span class="r">${DRILLS.length} drills</span></h2><p class="small">Every drill follows the P2P rules (rush mark, pass clock, snaps, spacing). Playbook plays also show up as blocks.</p>
-     <details><summary class="small" style="cursor:pointer"><b>Show all drills</b></summary>${Object.keys(PCAT).map(c=>{const ds=DRILLS.filter(d=>d.cat===c);return ds.length?`<h3 class="pbg">${esc(PCAT[c])}</h3>${ds.map(d=>`<div class="drl"><b>${esc(d.n)}</b> <span class="small">${d.min} min</span><div class="small">${esc(d.how)}</div><div class="small"><i>Coach it:</i> ${esc(d.pts)}</div></div>`).join('')}`:''}).join('')}</details></div></div></div>`;
+    <div class="panel" id="drLib"></div></div></div>`;
+  drLibDraw(k);
   const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
   on('[data-pr]',b=>{PR.sel=b.dataset.pr;PR.msg='';renderAll()});
   let nSel=[];on('[data-nt]',b=>{const x=b.dataset.nt;nSel=nSel.includes(x)?nSel.filter(y=>y!==x):nSel.concat(x);b.classList.toggle('on',nSel.includes(x))});
@@ -90,8 +90,8 @@ function prPlanHtml(k,it,saved){const t=T(),len=minsOf(it.start,it.end);const is
    <p class="small">${isSug?'<b>Suggested plan.</b> Change anything, then Save. ':''}${tot} of ${len} min planned${tot!==len?` · <b style="color:var(--bad,#b3261e)">${tot>len?'over':'under'} by ${Math.abs(tot-len)}</b>`:''}${PR.msg?' · '+esc(PR.msg):''}</p>
    ${B.map((b,i)=>{const s=m0;m0+=(+b.m||0);const d=DR(k,b.d);return `<div class="blk"><div class="tm">${t12(prTime(it.start,s)).replace(/ [AP]M/,'')}</div>
      <div><div class="small" style="font-weight:800;text-transform:uppercase;letter-spacing:.06em">${esc(PCAT[d.cat]||'')}</div>
-      <select data-bi="${i}" data-bf="d" aria-label="Drill">${opts.map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}</option>`).join('')}</select>
-      <div class="small" style="margin-top:4px">${esc(d.how||'')}${d.pts?'<br><i>Coach it:</i> '+esc(d.pts):''}</div>
+      <select data-bi="${i}" data-bf="d" aria-label="Drill">${Object.keys(PCAT).map(c=>{const g=opts.filter(x=>!x.play&&x.cat===c&&(drFits(k,x)||x.id===b.d));return g.length?`<optgroup label="${esc(PCAT[c])}">${g.map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}${x.yt?' ▶':''}</option>`).join('')}</optgroup>`:''}).join('')}${opts.some(x=>x.play)?`<optgroup label="Playbook">${opts.filter(x=>x.play).map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}</option>`).join('')}</optgroup>`:''}</select>
+      <div class="small" style="margin-top:4px">${esc(d.how||'')}${d.pts?'<br><i>Coach it:</i> '+esc(d.pts):''}${d.yt?` <a href="${esc(d.yt)}" target="_blank" rel="noopener">▶ Watch it</a>`:''}</div>
       ${d.play&&typeof pbDiagram==='function'?`<div style="max-width:260px;margin-top:6px">${pbDiagram(k,d.play,{small:true})}</div>`:''}
       <input data-bi="${i}" data-bf="note" value="${esc(b.note||'')}" placeholder="Note for this block (groups, who, tweak)" style="margin-top:6px"></div>
      <div><input type="number" min="1" max="60" data-bi="${i}" data-bf="m" value="${b.m}" aria-label="Minutes" style="width:64px"><div class="small">min</div></div>
@@ -115,3 +115,16 @@ function prPrint(k,it,P,focus){const t=TEAMS[k];let m0=0;
     .fc{margin:8px 0;font-weight:700;font-size:13px}table{width:100%;border-collapse:collapse;font-size:12px}td{border-bottom:1px solid #ccc;padding:6px 4px;vertical-align:top}td.tm{width:70px;font-weight:800}td.tm span{font-weight:400;color:#555}
     .ct{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#666}.nm{font-weight:800;font-size:13px}.pt{font-style:italic;color:#333;margin-top:2px}.nt{margin-top:3px;font-weight:700}`,
     `<div class="hd"><img src="${location.origin}${location.pathname.replace(/coach\/.*$/,'')}${t.path}/logo.png" alt=""><div><h1>${esc(t.short)} ${esc(t.grade)} practice</h1><div>${esc(longD(it.date))} · ${t12(it.start)}–${t12(it.end)}${it.loc?' · '+esc(it.loc):''}</div></div></div>${focus?`<div class="fc">FOCUS: ${esc(focus)}</div>`:''}<table>${rows}</table>`)}
+
+// The library: filter by level (defaults to this team's grade), category and words; ▶ opens the demo video.
+function drLibDraw(k){const el=$('drLib');if(!el)return;const lv=PR.lv||lvOf(k),q=(PR.dq||'').toLowerCase(),c=PR.dc||'';
+  const L=DRILLS.filter(d=>(lv==='all'||(d.lv||[]).includes(lv))&&(!c||d.cat===c)&&(!q||(d.n+' '+d.how+' '+(d.tags||[]).join(' ')).toLowerCase().includes(q)));
+  el.innerHTML=`<h2>Drill library <span class="r">${L.length} of ${DRILLS.length}</span></h2>
+   <div class="chips">${Object.entries(LV).map(([v,l])=>`<button class="chip ${lv===v?'on':''}" data-dlv="${v}">${esc(l)}</button>`).join('')}<button class="chip ${lv==='all'?'on':''}" data-dlv="all">All</button></div>
+   <div class="chips" style="margin-top:6px"><button class="chip ${!c?'on':''}" data-dc="">Everything</button>${Object.entries(PCAT).filter(([v])=>DRILLS.some(d=>d.cat===v)).map(([v,l])=>`<button class="chip ${c===v?'on':''}" data-dc="${v}">${esc(l)}</button>`).join('')}</div>
+   <input id="drQ" data-live="1" value="${esc(PR.dq||'')}" placeholder="Search drills (route, spacing, rush…)" style="width:100%;margin-top:8px">
+   <p class="small">${lv==='beg'?'1st/2nd: fun, short, lots of touches; flag pulling, catching, the snap and handoffs.':lv==='int'?'3rd/4th: real routes and reads start here; rush timing, zone vs man, ball security.':lv==='adv'?'5th/6th: like real football: route running, timing and spacing, concepts, reads and reps with your QB.':''} Every drill follows the P2P rules. ▶ links are demo videos found on YouTube: watch before you share.</p>
+   ${L.map(d=>`<div class="drl"><b>${esc(d.n)}</b> <span class="small">${d.min} min · ${esc(PCAT[d.cat]||'')}${(d.lv||[]).length<3?' · '+(d.lv||[]).map(x=>LV[x].split(' ·')[0]).join(', '):''}</span>${d.yt?` <a class="small" href="${esc(d.yt)}" target="_blank" rel="noopener" title="${esc(d.ytT||'Demo video')}">▶ Video</a>`:''}<div class="small">${esc(d.how)}</div>${d.pts?`<div class="small"><i>Coach it:</i> ${esc(d.pts)}</div>`:''}</div>`).join('')||'<p class="small">No drills match.</p>'}`;
+  el.querySelectorAll('[data-dlv]').forEach(b=>b.onclick=()=>{PR.lv=b.dataset.dlv;drLibDraw(k)});
+  el.querySelectorAll('[data-dc]').forEach(b=>b.onclick=()=>{PR.dc=b.dataset.dc;drLibDraw(k)});
+  $('drQ').oninput=()=>{PR.dq=$('drQ').value;clearTimeout(PR.dqt);PR.dqt=setTimeout(()=>{drLibDraw(k);const i=$('drQ');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)}}
