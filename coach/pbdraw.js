@@ -3,7 +3,7 @@
    Field units: 300 wide. Offense: line of scrimmage at y=117, 5-yard lines at ±40.3 (the same frame as a
    Playmaker X export, 900×626 px ÷ 3). Defense: line at y=72, defenders below it, like Playmaker X.
    Diagram (v2): {v:2, pl:{POS:[x,y]}, st:{POS:1} (star), lab:{POS:'LC'}, col:{POS:'#hex'}, shp:{POS:'c'|'s'|'t'},
-     rt:[{pos, segs:[{x,y,z?:1 zigzag,d?:1 dashed}], end:'arrow'|'tee'|'none', cv?:1 rounded, s?:{x,y} free start}],
+     rt:[{pos, segs:[{x,y,z?:1 zigzag,d?:1 dashed,c?:[x1,y1,x2,y2] curve controls}], end:'arrow'|'tee'|'ring'|'dot'|'none', cv?:1 rounded, s?:{x,y} free start}],
      zn:{POS:{t:'c',r} | {t:'r',w,h}, dx,dy}, ball:[x,y] (defense)} */
 const PMX={X:'#FF7A00',L:'#0273CF',C:'#4D4D4D',Q:'#E50101',R:'#00746B',Y:'#E1C501'};
 const PMX_PAL=['#FF7A00','#0273CF','#4D4D4D','#E50101','#00746B','#E1C501','#8E24AA','#E91E8C','#6D4C41','#111111'];
@@ -33,6 +33,7 @@ function pmxZig(a,b){const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);if(L<3)retu
   for(let i=1;i<n;i++){const t=i*L/n,o=(i%2?amp:-amp);s+=`L${pmxF(a.x+ux*t+nx*o)} ${pmxF(a.y+uy*t+ny*o)}`}return s+`L${pmxF(b.x)} ${pmxF(b.y)}`}
 // Route pieces, one per segment so each can carry its own style. Rounded routes use Catmull-Rom curves.
 function pmxPieces(P,segs,cv){const out=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],sg=segs[i-1]||{};let d;
+    if(sg.c&&!sg.z){const c=sg.c;d=`M${pmxF(a.x)} ${pmxF(a.y)}C${c[0]} ${c[1]} ${c[2]} ${c[3]} ${pmxF(b.x)} ${pmxF(b.y)}`;let tx=b.x-c[2],ty=b.y-c[3];if(Math.hypot(tx,ty)<.5){tx=b.x-c[0];ty=b.y-c[1]}out.push({d,sg,tan:{x:tx,y:ty}});continue}
     if(sg.z)d=`M${pmxF(a.x)} ${pmxF(a.y)}`+pmxZig(a,b);
     else if(cv&&P.length>2){const p0=P[i-2]||a,p3=P[i+1]||b;const c1={x:a.x+(b.x-p0.x)/6,y:a.y+(b.y-p0.y)/6},c2={x:b.x-(p3.x-a.x)/6,y:b.y-(p3.y-a.y)/6};
       d=`M${pmxF(a.x)} ${pmxF(a.y)}C${pmxF(c1.x)} ${pmxF(c1.y)} ${pmxF(c2.x)} ${pmxF(c2.y)} ${pmxF(b.x)} ${pmxF(b.y)}`;out.push({d,sg,tan:{x:b.x-c2.x,y:b.y-c2.y}});continue}
@@ -63,7 +64,8 @@ function pmxSvg(dgIn,opt){opt=opt||{};const side=opt.side==='D'?'D':'O';const dg
       const p1={x:last.x+a*(bx*cs-by*sn),y:last.y+a*(bx*sn+by*cs)},p2={x:last.x+a*(bx*cs+by*sn),y:last.y+a*(-bx*sn+by*cs)};
       s+=`<path d="M${pmxF(p1.x)} ${pmxF(p1.y)}L${pmxF(last.x)} ${pmxF(last.y)}L${pmxF(p2.x)} ${pmxF(p2.y)}" fill="none" stroke="${c}" stroke-width="${lw}" stroke-linecap="round" stroke-linejoin="miter"/>`}
     else if(r.end==='tee'){const h=4.2;s+=`<line x1="${pmxF(last.x-uy*h)}" y1="${pmxF(last.y+ux*h)}" x2="${pmxF(last.x+uy*h)}" y2="${pmxF(last.y-ux*h)}" stroke="${c}" stroke-width="${lw*1.15}" stroke-linecap="round"/>`}
-    else if(r.segs[r.segs.length-1].d)s+=`<circle cx="${pmxF(last.x)}" cy="${pmxF(last.y)}" r="1.5" fill="#fff" stroke="${c}" stroke-width=".85"/>`;
+    else if(r.end==='dot')s+=`<circle cx="${pmxF(last.x)}" cy="${pmxF(last.y)}" r="1.7" fill="${c}"/>`;
+    else if(r.end==='ring'||(r.end!=='none'&&r.segs[r.segs.length-1].d))s+=`<circle cx="${pmxF(last.x)}" cy="${pmxF(last.y)}" r="1.5" fill="#fff" stroke="${c}" stroke-width=".85"/>`;
     if(opt.edit&&sel===r.pos)r.segs.forEach((q,i)=>s+=`<circle cx="${pmxF(q.x)}" cy="${pmxF(q.y)}" r="3.2" fill="#fff" fill-opacity=".9" stroke="${c}" stroke-width=".8" data-pt="${ri}:${i}" style="cursor:move"/>`);
     g+=s+'</g>'});
   // players
@@ -91,7 +93,7 @@ const PMX_TREE=[['Hitch',[[0,-5],[.7,-4.2]]],['Flat',[[0,-1.5],[-6,-2]]],['Slant
 function pmxTree(xy,n){const inS=xy[0]<150?1:-1;return PMX_TREE[n][1].map(([dx,dy])=>({x:pmxF(Math.max(4,Math.min(296,xy[0]+dx*inS*PMX_YD))),y:pmxF(Math.max(3,xy[1]+dy*PMX_YD))}))}
 // Mirror a play left ↔ right.
 function pmxFlip(dg){const d=JSON.parse(JSON.stringify(dg));const fx=x=>pmxF(300-x);Object.keys(d.pl||{}).forEach(p=>d.pl[p][0]=fx(d.pl[p][0]));
-  (d.rt||[]).forEach(r=>{r.segs.forEach(q=>q.x=fx(q.x));if(r.s)r.s.x=fx(r.s.x)});Object.values(d.zn||{}).forEach(z=>{if(z.dx)z.dx=-z.dx});if(d.ball)d.ball[0]=fx(d.ball[0]);return d}
+  (d.rt||[]).forEach(r=>{r.segs.forEach(q=>{q.x=fx(q.x);if(q.c){q.c[0]=fx(q.c[0]);q.c[2]=fx(q.c[2])}});if(r.s)r.s.x=fx(r.s.x)});Object.values(d.zn||{}).forEach(z=>{if(z.dx)z.dx=-z.dx});if(d.ball)d.ball[0]=fx(d.ball[0]);return d}
 // Where each player is at time t (0..1) along the route, for the ▶ walk-through.
 function pmxAt(dg,p,t){const pl=dg.pl[p];const r=(dg.rt||[]).find(x=>x.pos===p&&!x.s);if(!r||!r.segs.length||(p==='Q'&&r.segs.every(q=>q.d)))return pl;
   const P=[{x:pl[0],y:pl[1]}].concat(r.segs);let tot=0;const L=[];for(let i=1;i<P.length;i++){const l=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);L.push(l);tot+=l}
