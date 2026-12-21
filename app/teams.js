@@ -14,7 +14,7 @@ self.P2P_TEAMS={
  flong:{k:'flong',path:'longhorns',short:'Longhorns',name:'Texas Longhorns',grade:'3/4',girls:true,label:'3/4 Girls Flag Football',division:'3rd & 4th grade girls',
    c1:'#BF5700',c2:'#333F48',ink:'#BF5700',on1:'#FFFFFF',coach:'Brett Wininger / Kyle Clark',approver:'Coach Brett'}
 };
-self.P2P_ORDER=['fbears','fbuf34','fbuf56','flong'];
+self.P2P_ORDER=['fbears','fbuf34','flong','fbuf56']; // by grade: 1/2, 3/4, 3/4 girls, 5/6
 (function(){for(const k of P2P_ORDER){const t=P2P_TEAMS[k];
   Object.assign(t,{font:"'Saira Extra Condensed',sans-serif",skew:'-9deg',city:P2P_CITY,venue:P2P_VENUE,season:'P2P Flag Football · '+P2P_SEASON,
     others:P2P_ORDER.filter(x=>x!==k).map(x=>({path:P2P_TEAMS[x].path,short:P2P_TEAMS[x].short,label:P2P_TEAMS[x].label}))})}})();
