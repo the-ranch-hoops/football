@@ -67,7 +67,7 @@ RENDER.film=function(){fmSub();
       return hd+`<div class="fmrow"><button class="fmthumb" data-fplay="${esc(v.id)}" aria-label="Play ${esc(v.title||'')}"><img loading="lazy" src="https://i.ytimg.com/vi/${encodeURIComponent(v.yt)}/mqdefault.jpg" alt=""><span>▶</span></button>
         <div class="fmi"><div><b>${v.opp?'vs '+esc(v.opp):esc(v.title||'Game')}</b>${fmResult(v)?` <span class="tagx">${fmResult(v)}</span>`:''}${v.part&&v.part!=='Full game'?` <span class="small">${esc(v.part)}</span>`:''}</div>
          <div class="small">${esc(fmLabel(v))}${v.date?' · '+esc(fmtD(v.date))+' '+v.date.slice(0,4):''}${v.oppCoach?' · their coach: '+esc(v.oppCoach):''}</div>
-         ${v.title&&v.opp?`<div class="small">${esc(v.title)}</div>`:''}${v.notes?`<div class="small"><i>${esc(v.notes)}</i></div>`:''}</div>
+         ${v.title&&v.opp?`<div class="small">${esc(v.title)}</div>`:''}${v.notes?`<div class="small"><i>${esc(v.notes)}</i></div>`:''}${v.priv==='private'?`<div class="small"><b class="fmpv">Private on YouTube</b>: won’t play here until it’s Unlisted · <a href="https://studio.youtube.com/video/${encodeURIComponent(v.yt)}/edit" target="_blank" rel="noopener">change it in Studio</a></div>`:''}</div>
         ${H.admin?`<button class="btn ghost sm" data-fed="${esc(v.id)}">Edit</button>`:''}</div>`}).join('')
      :`<p class="small">${V.length?'Nothing matches.':H.admin?'No film yet. Import your YouTube playlists or paste links.':'No film for this team yet.'}</p>`}</div>
    ${FM.edit?'<div id="fmEd"></div>':''}`;
@@ -118,49 +118,99 @@ function fmCfgDlg(){const P=FM_CFG().players;
   $('fcSave').onclick=async()=>{const L=[...document.querySelectorAll('[data-cn]')].map(i=>({n:i.value.trim(),fb:document.querySelector(`[data-cf="${i.dataset.cn}"]`).value})).filter(p=>p.n);
     await FB.db.doc('fbfilm/_cfg').set({players:L,at:Date.now(),by:myName()});pbModalClose()}})}
 
-/* ---------- import from YouTube ---------- */
-// Runs in the coach's browser with their own YouTube Data API key (kept on this device only).
-async function fmYT(path,params){const u=new URL('https://www.googleapis.com/youtube/v3/'+path);Object.entries(Object.assign({key:LS.get('ytkey','')},params)).forEach(([k,v])=>u.searchParams.set(k,v));
-  const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('YouTube said '+r.status));return j}
+/* ---------- import from YouTube ----------
+   Two ways in, both from the coach's own browser:
+   - Connect YouTube: sign in with the Google account that owns the channel (read-only YouTube access). Sees every
+     playlist, Private ones too. Uses a second Firebase app so the Hub's own sign-in is never touched; the access
+     token lives in memory only and is gone when the page closes.
+   - An API key (kept on this device): Public and Unlisted playlists only. */
+const FM_YT_SCOPE='https://www.googleapis.com/auth/youtube.readonly';
+async function fmYTConnect(){const app=firebase.apps.find(a=>a.name==='yt')||firebase.initializeApp(firebase.app().options,'yt');
+  const pr=new firebase.auth.GoogleAuthProvider();pr.addScope(FM_YT_SCOPE);pr.setCustomParameters({prompt:'select_account'});
+  const res=await app.auth().signInWithPopup(pr);const tok=res.credential&&res.credential.accessToken;
+  const who=res.user&&res.user.email||'';app.auth().signOut().catch(()=>{});
+  if(!tok)throw new Error('Google didn’t hand back YouTube access. Try again and allow “View your YouTube account”.');
+  FM.yt={tok,exp:Date.now()+55*60e3,who};return FM.yt}
+const fmYTOn=()=>FM.yt&&FM.yt.exp>Date.now();
+function fmYTErr(e){const m=String(e&&e.message||e||'');
+  if(/popup-closed|cancelled-popup|popup_closed/i.test(m))return 'The Google window closed before finishing. Click Connect YouTube again.';
+  if(/popup-blocked/i.test(m))return 'Your browser blocked the Google window. Allow pop-ups for the-ranch-hoops.github.io and try again.';
+  if(/access_denied|admin_policy|disallowed|org_internal|not completed the Google verification|testing/i.test(m))return 'Google stopped the sign-in: '+m+' — send Claude a screenshot of the Google screen; it’s one setting in the Google Cloud console.';
+  if(/unauthorized-domain/i.test(m))return 'Firebase doesn’t list this website as allowed for sign-in (Authentication → Settings → Authorized domains).';
+  if(/API key not valid/i.test(m))return 'YouTube says the API key isn’t valid. A new key can take a few minutes to start working; otherwise copy it again.';
+  if(/referer|referrer/i.test(m))return 'The key’s website restriction doesn’t match. In Google Cloud set it to https://the-ranch-hoops.github.io/* exactly.';
+  if(/has not been used|is disabled|accessNotConfigured/i.test(m))return 'The YouTube Data API v3 is off in this Google Cloud project. Turn it on (APIs & Services → Library), wait a minute, try again.';
+  if(/youtubeSignupRequired|channelNotFound|no channel/i.test(m))return 'That Google account has no YouTube channel. Connect again and pick the account (or brand account) the videos are on.';
+  return m}
+async function fmYT(path,params){const u=new URL('https://www.googleapis.com/youtube/v3/'+path);const o=Object.assign({},params);const h={};
+  if(fmYTOn())h.Authorization='Bearer '+FM.yt.tok;else o.key=LS.get('ytkey','');
+  Object.entries(o).forEach(([k,v])=>u.searchParams.set(k,v));
+  const r=await fetch(u,{headers:h});const j=await r.json().catch(()=>({}));
+  if(r.status===401&&FM.yt){FM.yt=null;throw new Error('The YouTube connection timed out (they last an hour). Click Connect YouTube again.')}
+  if(!r.ok){const er=j.error||{};throw new Error([er.message,(er.errors||[]).map(x=>x.reason).join(' ')].filter(Boolean).join(' · ')||('YouTube said '+r.status))}return j}
 // Playlist IDs from any link: youtube.com/playlist?list=…, watch?v=…&list=…, studio.youtube.com/playlist/…/videos, or a bare PL… id.
 function fmPlIds(t){return [...new Set([...String(t||'').matchAll(/(?:list=|\/playlist\/)([A-Za-z0-9_-]{10,})|\b((?:PL|UU|OL|FL)[A-Za-z0-9_-]{10,})\b/g)].map(m=>m[1]||m[2]))]}
 async function fmYTAll(path,params){let out=[],tok='';for(let i=0;i<40;i++){const j=await fmYT(path,Object.assign({maxResults:50},params,tok?{pageToken:tok}:{}));out=out.concat(j.items||[]);tok=j.nextPageToken;if(!tok)break}return out}
+const fmPlRow=p=>({id:p.id,t:p.snippet.title,n:p.contentDetails.itemCount,priv:p.status&&p.status.privacyStatus||''});
+// Playlists for the pick step: the connected channel's own (all of them), or by channel ID / pasted links with a key.
+async function fmFindPlaylists(ch,links){let pls=[],warn='';
+  if(fmYTOn()){pls=(await fmYTAll('playlists',{part:'snippet,contentDetails,status',mine:'true'})).map(fmPlRow);
+    const c=await fmYT('channels',{part:'contentDetails,snippet',mine:'true'});const C=c.items&&c.items[0];
+    if(!C)throw new Error('youtubeSignupRequired');FM.yt.ch=C.snippet.title;
+    const up=C.contentDetails.relatedPlaylists.uploads;if(up)pls.push({id:up,t:'All uploads (every video on the channel)',n:'',up:1})}
+  else if(ch){pls=(await fmYTAll('playlists',{part:'snippet,contentDetails,status',channelId:ch})).map(fmPlRow);
+    const c=await fmYT('channels',{part:'contentDetails',id:ch});const up=c.items&&c.items[0]&&c.items[0].contentDetails.relatedPlaylists.uploads;
+    if(up)pls.push({id:up,t:'All public uploads',n:'',up:1});
+    if(!pls.some(p=>!p.up))warn='YouTube shows no Public playlists on this channel: with a key, Private playlists are invisible. Use Connect YouTube instead.'}
+  const ids=fmPlIds(links).filter(id=>!pls.some(p=>p.id===id));
+  if(ids.length){const j=await fmYT('playlists',{part:'snippet,contentDetails,status',id:ids.join(',')});(j.items||[]).forEach(p=>pls.push(fmPlRow(p)));
+    const miss=ids.filter(id=>!(j.items||[]).some(p=>p.id===id));
+    if(miss.length)warn=`YouTube didn’t return ${miss.length===1?'one pasted playlist':miss.length+' pasted playlists'}. ${fmYTOn()?'It may belong to a different Google account or channel: connect with that one.':'It’s probably Private: use Connect YouTube instead.'}`}
+  return {pls,warn}}
 function fmImportView(){const I=FM.imp;
-  if(I.step==='key'){$('main').innerHTML=`<div class="panel"><h2>Import from YouTube</h2>
-     <p class="small">The Hub reads your channel’s playlists with a YouTube Data API key. The key stays in this browser only. One-time setup in the Google Cloud console (project <b>mvyb-hoops</b>): APIs &amp; Services → Library → enable <b>YouTube Data API v3</b>; then Credentials → Create credentials → API key; restrict it to that API and to the website <code>the-ranch-hoops.github.io/*</code>.</p>
-     <div class="f"><label for="fiKey">API key</label><input id="fiKey" value="${esc(LS.get('ytkey',''))}" autocomplete="off"></div>
-     <div class="f"><label for="fiCh">Channel ID or link (starts with UC…)</label><input id="fiCh" value="${esc(LS.get('ytch',''))}"></div>
-     <div class="f"><label for="fiPl">Or playlist links, one per line (YouTube or YouTube Studio links both work)</label><textarea id="fiPl" rows="3">${esc(LS.get('ytpl',''))}</textarea></div>
-     <p class="small">Public playlists show up from the channel. Unlisted playlists need their links. Private playlists and private videos can’t be read with a key: make them unlisted first (YouTube Studio → Playlists → Visibility).</p>
-     <div class="btnrow"><button class="btn" id="fiGo">Find my playlists</button><button class="btn ghost" id="fiX">Cancel</button><span class="small" id="fiMsg">${esc(I.err||'')}</span></div></div>`;
+  if(I.step==='key'){const on=fmYTOn();
+    $('main').innerHTML=`<div class="panel"><h2>Import from YouTube</h2>
+     ${I.err?`<div class="fmerr">${esc(I.err)}</div>`:''}
+     <div class="fmcon"><div><b>Connect YouTube</b> <span class="small">recommended</span>
+       <p class="small">Sign in with the Google account your game videos are on. The Hub lists every playlist on that channel, Private ones included, and only reads: it can’t change or post anything. The connection lasts an hour and stays in this browser tab.</p>
+       ${on?`<p class="fmok">✓ Connected${FM.yt.who?' as '+esc(FM.yt.who):''}${FM.yt.ch?' · channel “'+esc(FM.yt.ch)+'”':''}</p>`:''}</div>
+       <div class="btnrow"><button class="btn" id="fiCon">${on?'Find my playlists':'▶ Connect YouTube'}</button>${on?'<button class="btn ghost sm" id="fiSwap">Use a different account</button>':''}</div></div>
+     <p class="small">The first time, Google may show “Google hasn’t verified this app”: click <b>Advanced</b>, then <b>Go to mvyb-hoops.firebaseapp.com</b>. If a Google screen stops you, send a screenshot.</p>
+     <details class="fmkey"><summary>Or use an API key (Public and Unlisted playlists only)</summary>
+      <div class="f"><label for="fiKey">API key</label><input id="fiKey" value="${esc(LS.get('ytkey',''))}" autocomplete="off"></div>
+      <div class="f"><label for="fiCh">Channel ID or link (starts with UC…)</label><input id="fiCh" value="${esc(LS.get('ytch',''))}"></div>
+      <div class="btnrow"><button class="btn ghost" id="fiGo">Find playlists with the key</button></div></details>
+     <div class="f"><label for="fiPl">Extra playlist links, one per line (optional; YouTube or YouTube Studio links)</label><textarea id="fiPl" rows="2">${esc(LS.get('ytpl',''))}</textarea></div>
+     <div class="btnrow"><button class="btn ghost" id="fiX">Cancel</button><span class="small" id="fiMsg"></span></div></div>`;
     $('fiX').onclick=()=>{FM.imp=null;renderAll()};
-    $('fiGo').onclick=async()=>{LS.set('ytkey',$('fiKey').value.trim());const ch=(/(UC[A-Za-z0-9_-]{22})/.exec($('fiCh').value)||[])[1]||'';LS.set('ytch',ch);LS.set('ytpl',$('fiPl').value);$('fiMsg').textContent='Reading YouTube…';
-      try{let pls=[];if(ch){pls=(await fmYTAll('playlists',{part:'snippet,contentDetails',channelId:ch})).map(p=>({id:p.id,t:p.snippet.title,n:p.contentDetails.itemCount}));
-          const c=await fmYT('channels',{part:'contentDetails',id:ch});const up=c.items&&c.items[0]&&c.items[0].contentDetails.relatedPlaylists.uploads;if(up)pls.push({id:up,t:'All public uploads',n:''})}
-        const ids=fmPlIds($('fiPl').value).filter(id=>!pls.some(p=>p.id===id));
-        if(ids.length){const j=await fmYT('playlists',{part:'snippet,contentDetails',id:ids.join(',')});(j.items||[]).forEach(p=>pls.push({id:p.id,t:p.snippet.title,n:p.contentDetails.itemCount}));
-          const miss=ids.filter(id=>!(j.items||[]).some(p=>p.id===id));if(miss.length&&!pls.length)throw new Error('YouTube didn’t return that playlist. If it’s Private, make it Unlisted (YouTube Studio → Playlists → the playlist → Visibility), then try again.')}
-        if(!pls.length)throw new Error('No playlists found. Check the channel ID, or paste playlist links.');
-        FM.imp={step:'pick',pls:pls.map(p=>Object.assign(p,{on:p.t!=='All public uploads'}))};renderAll()}catch(e){FM.imp.err=e.message;renderAll()}};return}
+    const find=async(ch)=>{LS.set('ytpl',$('fiPl').value);$('fiMsg').textContent='Reading YouTube…';
+      try{const {pls,warn}=await fmFindPlaylists(ch,$('fiPl').value);if(!pls.length)throw new Error('No playlists found on that channel.');
+        FM.imp={step:'pick',warn,pls:pls.map(p=>Object.assign(p,{on:!p.up}))};renderAll()}catch(e){FM.imp.err=fmYTErr(e);renderAll()}};
+    $('fiCon').onclick=async()=>{FM.imp.err='';try{if(!fmYTOn()){$('fiMsg').textContent='Waiting for Google…';await fmYTConnect()}await find('')}catch(e){FM.imp.err=fmYTErr(e);renderAll()}};
+    if($('fiSwap'))$('fiSwap').onclick=async()=>{FM.yt=null;FM.imp.err='';try{await fmYTConnect();await find('')}catch(e){FM.imp.err=fmYTErr(e);renderAll()}};
+    $('fiGo').onclick=()=>{FM.yt=null;FM.imp.err='';LS.set('ytkey',$('fiKey').value.trim());const ch=(/(UC[A-Za-z0-9_-]{22})/.exec($('fiCh').value)||[])[1]||'';LS.set('ytch',ch);
+      if(!LS.get('ytkey','')){FM.imp.err='Paste the API key first, or use Connect YouTube.';renderAll();return}find(ch)};return}
   if(I.step==='pick'){$('main').innerHTML=`<div class="panel"><h2>Import from YouTube <span class="r">pick playlists</span></h2>
-     ${I.pls.map((p,i)=>`<label class="fmck"><input type="checkbox" data-pk="${i}" ${p.on?'checked':''}> <b>${esc(p.t)}</b> <span class="small">${p.n!==''?p.n+' videos':''}</span></label>`).join('')}
+     ${I.warn?`<div class="fmerr">${esc(I.warn)}</div>`:''}${I.err?`<div class="fmerr">${esc(I.err)}</div>`:''}
+     ${I.pls.map((p,i)=>`<label class="fmck"><input type="checkbox" data-pk="${i}" ${p.on?'checked':''}> <b>${esc(p.t)}</b> <span class="small">${p.n!==''?p.n+' videos':''}${p.priv&&p.priv!=='public'?' · '+esc(p.priv):''}</span></label>`).join('')}
      <div class="btnrow"><button class="btn" id="fiNext">Read the videos</button><button class="btn ghost" id="fiX">Cancel</button><span class="small" id="fiMsg"></span></div></div>`;
     document.querySelectorAll('[data-pk]').forEach(c=>c.onchange=()=>I.pls[+c.dataset.pk].on=c.checked);
     $('fiX').onclick=()=>{FM.imp=null;renderAll()};
     $('fiNext').onclick=async()=>{$('fiMsg').textContent='Reading videos…';const have=new Set(fmVids().map(v=>v.yt));const rows=[],seen=new Set();
-      try{for(const p of I.pls.filter(p=>p.on)){const items=await fmYTAll('playlistItems',{part:'snippet,contentDetails',playlistId:p.id});
+      try{for(const p of I.pls.filter(p=>p.on)){const items=await fmYTAll('playlistItems',{part:'snippet,contentDetails,status',playlistId:p.id});
           items.forEach(it=>{const yt=it.contentDetails.videoId;if(!yt||seen.has(yt)||/^(Private|Deleted) video$/.test(it.snippet.title))return;seen.add(yt);
-            const r={yt,title:it.snippet.title,pub:it.contentDetails.videoPublishedAt||it.snippet.publishedAt||'',pl:p.t==='All public uploads'?'':p.t,dup:have.has(yt)};rows.push(Object.assign(r,fmGuess(r),{on:!r.dup}))})}
-        rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));FM.imp={step:'review',rows};renderAll()}catch(e){$('fiMsg').textContent=e.message}};return}
+            const r={yt,title:it.snippet.title,pub:it.contentDetails.videoPublishedAt||it.snippet.publishedAt||'',pl:p.up?'':p.t,dup:have.has(yt),priv:it.status&&it.status.privacyStatus||''};rows.push(Object.assign(r,fmGuess(r),{on:!r.dup}))})}
+        rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));FM.imp={step:'review',rows};renderAll()}catch(e){I.err=fmYTErr(e);fmImportView()}};return}
   // review: every label editable in place, then save the checked rows
   const R=I.rows;const sel=R.filter(r=>r.on).length;const pls=[...new Set(R.map(r=>r.pl).filter(Boolean))];
   $('main').innerHTML=`<div class="panel"><h2>Check the labels <span class="r">${sel} of ${R.length} selected</span></h2>
+    ${R.some(r=>r.priv==='private')?`<div class="fmerr">${R.filter(r=>r.priv==='private').length} of these videos are <b>Private</b> on YouTube. They’ll be in the library, but YouTube won’t play Private videos inside the Hub. To watch them here (and for the other coaches), set them to <b>Unlisted</b> in YouTube Studio: Content → tick the videos → Edit → Visibility → Unlisted. Nothing needs re-importing after.</div>`:''}
     <p class="small">Guesses come from the playlist name, the video title and the date it was played or posted. Fix anything that’s off. A whole playlist can be set at once:</p>
     ${pls.length?`<div class="fmbulk"><select id="fbPl">${pls.map(p=>`<option>${esc(p)}</option>`).join('')}</select><select id="fbSp"><option value="">sport…</option><option value="fb">Football</option><option value="bb">Basketball</option></select>
       <select id="fbDv"><option value="">division…</option>${['1/2','3/4','5/6','7/8'].map(d=>`<option>${d}</option>`).join('')}</select><input id="fbTm" placeholder="team" list="fmTeams2" style="width:110px"><input id="fbPy" placeholder="player" style="width:110px" list="fmPl2"><button class="btn sm" id="fbGo">Apply to playlist</button></div>
       <datalist id="fmTeams2">${['Buffaloes','Nuggets','Lakers','Bears'].map(x=>`<option value="${x}">`).join('')}</datalist><datalist id="fmPl2">${FM_CFG().players.map(p=>`<option value="${esc(p.n)}">`).join('')}</datalist>`:''}
     <div class="scroll"><table class="tbl fmtbl"><thead><tr><th><input type="checkbox" id="frAll" ${sel===R.length?'checked':''} aria-label="Select all"></th><th>Video</th><th>Sport</th><th>Season</th><th>Date</th><th>Div</th><th>Team</th><th>Player</th><th>Opponent</th><th>Us</th><th>Them</th><th>Part</th></tr></thead><tbody>
-    ${R.map((r,i)=>`<tr class="${r.dup?'past':''}"><td><input type="checkbox" data-ri="${i}" ${r.on?'checked':''}></td><td class="fmt"><a href="https://youtu.be/${esc(r.yt)}" target="_blank" rel="noopener">${esc(r.title)}</a><div class="small">${esc(r.pl||'')}${r.dup?' · already in the library':''}</div></td>
+    ${R.map((r,i)=>`<tr class="${r.dup?'past':''}"><td><input type="checkbox" data-ri="${i}" ${r.on?'checked':''}></td><td class="fmt"><a href="https://youtu.be/${esc(r.yt)}" target="_blank" rel="noopener">${esc(r.title)}</a><div class="small">${esc(r.pl||'')}${r.dup?' · already in the library':''}${r.priv==='private'?' · <b class="fmpv">Private</b>':r.priv==='unlisted'?' · Unlisted':''}</div></td>
       <td><select data-r="${i}" data-f="sport"><option value="" ${!r.sport?'selected':''}>?</option><option value="fb" ${r.sport==='fb'?'selected':''}>FB</option><option value="bb" ${r.sport==='bb'?'selected':''}>BB</option></select></td>
       <td><input data-r="${i}" data-f="season" value="${esc(r.season||'')}" size="10" class="${r.season?'':'warnb'}"></td><td><input type="date" data-r="${i}" data-f="date" value="${esc(r.date||'')}"></td>
       <td><select data-r="${i}" data-f="div">${['','1/2','3/4','5/6','7/8'].map(d=>`<option ${r.div===d?'selected':''} value="${d}">${d||'?'}</option>`).join('')}</select></td>
@@ -177,6 +227,6 @@ function fmImportView(){const I=FM.imp;
   $('fiX').onclick=()=>{FM.imp=null;renderAll()};
   $('frSave').onclick=async()=>{const go=R.filter(r=>r.on);$('fiMsg').textContent='Saving…';
     try{for(const r of go){const P=FM_CFG().players.find(p=>p.n===r.player);const doc={yt:r.yt,title:r.title||'',pub:r.pub||'',pl:r.pl||'',sport:r.sport||'',season:r.season||'',date:r.date||'',div:r.div||'',team:r.team||'',player:r.player||'',
-          opp:r.opp||'',oppCoach:r.oppCoach||'',us:r.us||'',them:r.them||'',part:r.part||'Full game',fb:r.fb||(P&&r.sport==='fb'?P.fb:'')||'',notes:'',at:Date.now(),by:myName()};
+          opp:r.opp||'',oppCoach:r.oppCoach||'',us:r.us||'',them:r.them||'',part:r.part||'Full game',priv:r.priv||'',fb:r.fb||(P&&r.sport==='fb'?P.fb:'')||'',notes:'',at:Date.now(),by:myName()};
         await FB.db.doc('fbfilm/'+r.yt).set(doc)}
       FM.msg=`Saved ${go.length} video${go.length===1?'':'s'}.`;FM.imp=null;renderAll()}catch(e){$('fiMsg').textContent='Didn’t save: '+(e.code||e.message)}}}
