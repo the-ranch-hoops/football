@@ -198,11 +198,11 @@ function printLineup(k,g,ids,sit){const {t,opp,date}=gHead(k,g);const N=ids.leng
   const nm=p=>dup[last(p.n)]>1?`${last(p.n)}, ${p.n.trim()[0]}.`:last(p.n);
   const mark=(id,q)=>{const v=(sit[id]||{})[q];if(v==='S')return 'X';if(ap&&q===1)return v==='B'?'AP':v==='O'?'O':v==='D'?'D':'';return ''};
   const rows=Math.max(10,R.length);const coach=String(t.coach||'').split('/')[0].replace(/\(.*?\)/g,'').trim();
-  const div=({'K/1':'Kinder/1st Grade','1/2':'1st/2nd Grade','3/4':'3rd/4th Grade','5/6':'5th/6th Grade','7/8':'7th/8th Grade'})[t.grade]||t.label||'';
+  const div=({'K/1':'Kinder/1st Grade','1/2':'1st/2nd Grade','3/4':'3rd/4th Grade','5/6':'5th/6th Grade','7/8':'7th/8th Grade'})[t.grade]||t.label||'';const divL=div&&t.girls?div+' Girls':div;
   const one=`<div class="lc"><h1>Pylon-2-Pylon Youth Flag Football</h1><h2>Line Up Card</h2>
     <div class="ln"><b>Date</b><span>${esc(date)}</span></div><div class="ln"><b>Team Name</b><span>${esc(t.name)}</span></div>
     <div class="ln"><b>Coach’s Name</b><span>${esc(coach)}</span></div><div class="ln"><b>Opponent</b><span>${esc(opp)}</span></div>
-    <div class="ln dv"><b>Division</b><span>${esc(div)}</span></div>
+    <div class="ln dv"><b>Division</b><span>${esc(divL)}</span></div>
     ${ap?'<div class="key">O = OFFENSE · D = DEFENSE · AP = ALL PLAY</div>':''}
     <table class="rs"><thead><tr><th class="nm" rowspan="2">PRINT PLAYERS’ NAME</th><th class="no" rowspan="2">Player No.</th><th colspan="4" class="qh">Quarters Did Not Play</th></tr><tr>${QS.map(q=>`<th class="q">${q}</th>`).join('')}</tr></thead>
     <tbody>${Array.from({length:rows},(_,i)=>{const p=R[i];return `<tr><td class="nm">${p?esc(nm(p)):''}</td><td class="no">${p?esc(p.num||''):''}</td>${QS.map(q=>`<td class="q">${p?mark(p.id,q):''}</td>`).join('')}</tr>`}).join('')}</tbody></table>

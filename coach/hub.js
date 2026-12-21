@@ -39,7 +39,7 @@ function sure(b){if(b.dataset.sure==='1')return true;b.dataset.sure='1';b.datase
 const H={user:null,me:'',email:'',admin:false,teams:[],k:LS.get('cur',null),view:LS.get('view','game'),
   staff:{},tinfo:{},roster:{},sched:{},rules:{},members:{},posts:{},rsvp:{},loaded:{},denied:false,sw:null};
 const T=()=>TEAMS[H.k];
-const VIEWS=[['game','Game day'],['practice','Practice'],['playbook','Playbook'],['parents','Parents'],['sched','Schedule'],['roster','Roster'],['season','Season'],['chat','Chat'],['coaches','Coaches']];
+const VIEWS=[['game','Game day'],['practice','Practice'],['playbook','Playbook'],['parents','Parents'],['sched','Schedule'],['roster','Roster'],['season','Season'],['film','Film'],['chat','Chat'],['coaches','Coaches']];
 function myName(){const n=((H.staff[H.k]||{}).names||{})[H.email]||(H.user&&H.user.displayName)||'';return n||H.email.split('@')[0]||'Coach'}
 function coachWho(){return 'Coach '+first(myName())}
 // Is the signed-in coach on team k? Listed in fbstaff/<k>, or Niko/Adam with their first name in the team's coach line.

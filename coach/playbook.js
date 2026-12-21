@@ -50,25 +50,28 @@ RENDER.playbook=function(){const k=H.k,t=T();pbSub(k);
      <p>Bring in your plays: import a play file (your Fall 2026 binder comes as one), start from the Fall 2026 Film Pad list${seed?` (${seed.length} numbered plays, ${PB_COVS.length} defensive calls, ${PB_CHECKS.length} line checks)`:''}, or draw your first play.</p>
      <div class="btnrow"><label class="btn">⬆ Import a play file<input type="file" id="pbImp" accept=".json,application/json" hidden></label>${seed?`<button class="btn ghost" id="pbSeed">Load the Film Pad list</button>`:`<button class="btn ghost" id="pbSeed">Add the defensive calls and line checks</button>`}<button class="btn ghost" id="pbNew">+ New play</button></div></div>`;
     $('pbSeed').onclick=()=>pbSave(k,pbSeed(k),1);$('pbNew').onclick=()=>pbNew(k);$('pbImp').onchange=e=>pbImport(k,e.target.files[0]);return}
-  const s=PB.side,cats=s==='X'?[]:pbCats(k,s);if(PB.cat&&!cats.includes(PB.cat))PB.cat='';
-  const L=pbList(k);const sideAll=all.filter(p=>s==='X'?p.side==='X':p.side===s);const drawn=sideAll.filter(pbDrawn).length;
-  const lbl={O:'Offensive',D:'Defensive',X:'Line check'}[s];
+  const s=PB.side,cats=s==='X'||s==='S'?[]:pbCats(k,s);if(PB.cat&&!cats.includes(PB.cat))PB.cat='';
+  const L=pbList(k);const sideAll=all.filter(p=>s==='X'?p.side==='X':p.side===(s==='S'?'O':s));const drawn=sideAll.filter(pbDrawn).length;
+  const lbl={O:'Offensive',D:'Defensive',X:'Line check',S:'Offensive'}[s];
   $('main').innerHTML=`<div class="pbw"><aside class="pbside"><div class="pbod"><button class="${s==='O'?'on':''}" data-pbs="O" title="Offense" aria-label="Offense">○</button><button class="${s==='D'?'on':''}" data-pbs="D" title="Defense" aria-label="Defense">✕</button></div>
-      <button class="pbcat ${!PB.cat&&s!=='X'?'on':''}" data-pbc="">All ${lbl} Plays<b>${s==='X'?'':sideAll.length}</b></button>
+      <button class="pbcat ${!PB.cat&&s!=='X'&&s!=='S'?'on':''}" data-pbc="" ${s==='S'?'data-pbs="O"':''}>All ${lbl} Plays<b>${s==='X'?'':sideAll.length}</b></button>
       ${cats.map(c=>`<button class="pbcat ${PB.cat===c?'on':''}" data-pbc="${esc(c)}"><i style="background:${pbCatCol(k,s,c)}"></i>${esc(c)}<b>${all.filter(p=>p.side===s&&(p.cats||[]).includes(c)).length}</b></button>`).join('')}
+      ${s!=='D'?`<button class="pbcat ${s==='S'?'on':''}" data-pbs="S">💡 Suggested plays<b>${typeof PB_SUGG!=='undefined'?PB_SUGG.length:''}</b></button>`:''}
       ${s!=='D'?`<button class="pbcat ${s==='X'?'on':''}" data-pbs="X">Line checks / audibles<b>${all.filter(p=>p.side==='X').length}</b></button>`:''}
       <div class="pbsb"><button class="btn ghost sm" id="pbCatEd">✎ Edit categories</button><label class="btn ghost sm">⬆ Import<input type="file" id="pbImp" accept=".json,application/json" hidden></label><button class="btn ghost sm" id="pbExp">⬇ Export</button></div></aside>
-    <section><div class="pbtop"><input id="pbQ" data-live="1" value="${esc(PB.q)}" placeholder="Search number, name or tag"><button class="btn ghost sm" id="pbPrint">🖨 Print</button><span class="small">${drawn} of ${sideAll.length} drawn</span></div>
+    <section>${s==='S'?pbSuggHtml(k):`<div class="pbtop"><input id="pbQ" data-live="1" value="${esc(PB.q)}" placeholder="Search number, name or tag"><button class="btn ghost sm" id="pbPrint">🖨 Print</button><span class="small">${drawn} of ${sideAll.length} drawn</span></div>
      ${s==='D'?`<p class="small">Rush add-ons for any call: ${PB_RUSH.map(esc).join(' · ')}. The gold line in the editor is the ${pbRush(k)}-yard rush mark.</p>`:''}
      <div class="pbgrid"><button class="pbc pbnew" id="pbNew"><span>+</span>NEW ${s==='D'?'DEFENSIVE':s==='X'?'LINE CHECK':'OFFENSIVE'} PLAY</button>
      ${L.map(p=>`<button class="pbc" data-pb="${esc(p.id)}"><span class="no">${esc(p.num===''||p.num==null?'·':p.num)}</span>${(p.cats||[]).slice(0,3).map(c=>`<i class="cb" style="background:${pbCatCol(k,s==='X'?'O':s,c)}" title="${esc(c)}"></i>`).join('')}
         ${pbSvgFor(k,p,{uid:'c'})}<div class="nm">${esc(p.name||'Untitled')}</div>${p.tag?`<div class="tg">${esc(p.tag)}</div>`:''}${!pbDrawn(p)?'<div class="tg">Not drawn yet</div>':''}</button>`).join('')}</div>
-     ${!L.length?'<p class="small">Nothing here.</p>':''}</section></div>`;
+     ${!L.length?'<p class="small">Nothing here.</p>':''}`}</section></div>`;
   const on=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
   on('[data-pbs]',b=>{PB.side=b.dataset.pbs;LS.set('pb.side',PB.side);PB.cat='';LS.set('pb.cat','');renderAll()});
   on('[data-pbc]',b=>{PB.cat=b.dataset.pbc;LS.set('pb.cat',PB.cat);renderAll()});
   on('[data-pb]',b=>pbOpen(b.dataset.pb));
-  $('pbNew').onclick=()=>pbNew(k);$('pbPrint').onclick=()=>pbPrintDlg(k);$('pbCatEd').onclick=()=>pbCatDlg(k);$('pbExp').onclick=()=>pbExport(k);$('pbImp').onchange=e=>pbImport(k,e.target.files[0]);
+  $('pbCatEd').onclick=()=>pbCatDlg(k);$('pbExp').onclick=()=>pbExport(k);$('pbImp').onchange=e=>pbImport(k,e.target.files[0]);
+  if(s==='S')return pbSuggWire(k);
+  $('pbNew').onclick=()=>pbNew(k);$('pbPrint').onclick=()=>pbPrintDlg(k);
   $('pbQ').oninput=()=>{PB.q=$('pbQ').value;clearTimeout(PB.qt);PB.qt=setTimeout(()=>{renderAll();const i=$('pbQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}};
 function pbOpen(id){PB.open=id;PB.pos=null;PB.panel='';PB.undo=[];PB.z=PB.d=0;renderAll();window.scrollTo(0,0)}
 function pbNew(k){const s=PB.side;const side=s==='D'?'D':s==='X'?'X':'O';const nums=pbPlays(k).filter(p=>p.side===side).map(p=>+p.num||0);
@@ -105,8 +108,8 @@ function pbField(k){const p=pbCur(k);if(!p||!$('pbFld'))return;const side=pbDraw
   $('pbHint').innerHTML=!pos?`Tap a player to draw. Drag players to line them up.${D?' Defense: tap a player, then ◌ for a zone.':''}`:
     `<b>${esc(pmxLab(dg,pos))}</b> selected: tap the field to add route points${r&&r.segs.length?' (drag the white dots to adjust)':''}. Tap another player to switch, ✓ when done.`;
   const B=(id,ic,tt,on,dis)=>`<button class="pbt-b ${on?'on':''}" id="${id}" title="${tt}" aria-label="${tt}" ${dis?'disabled':''}>${ic}</button>`;
-  const endIc=r?{arrow:'↑',tee:'⊥',none:'│'}[r.end||'arrow']:'↑';const z=(dg.zn||{})[pos];
-  $('pbTb').innerHTML=pos?`<button class="pbt-b" id="pbMenu" title="More">≡</button><span class="pbt-g">${B('tbSet','⚙','Player settings',PB.panel==='set')}${!D?B('tbTree','⑂','Route tree',PB.panel==='tree'):B('tbZone','◌','Zone',PB.panel==='zone'||!!z)}${B('tbStar','☆','Star',(dg.st||{})[pos])}${B('tbZig','〰','Motion (zigzag)',PB.z)}${B('tbDash','┅','Dashed',PB.d)}${B('tbEnd',endIc,'Route end: arrow, T or none',0,!r)}${B('tbCv','◜','Rounded corners',r&&r.cv,!r)}${B('tbDel','⌀','Clear route',0,!r)}</span><button class="pbt-b ok" id="tbOk" title="Done">✓</button>`
+  const endIc=r?{arrow:'↑',tee:'⊥',ring:'○',dot:'•',none:'│'}[r.end||'arrow']:'↑';const z=(dg.zn||{})[pos];
+  $('pbTb').innerHTML=pos?`<button class="pbt-b" id="pbMenu" title="More">≡</button><span class="pbt-g">${B('tbSet','⚙','Player settings',PB.panel==='set')}${!D?B('tbTree','⑂','Route tree',PB.panel==='tree'):B('tbZone','◌','Zone',PB.panel==='zone'||!!z)}${B('tbStar','☆','Star',(dg.st||{})[pos])}${B('tbZig','〰','Motion (zigzag)',PB.z)}${B('tbDash','┅','Dashed',PB.d)}${B('tbEnd',endIc,'Route end: arrow, T, dot or none',0,!r)}${B('tbCv','◜','Rounded corners',r&&r.cv,!r)}${B('tbDel','⌀','Clear route',0,!r)}</span><button class="pbt-b ok" id="tbOk" title="Done">✓</button>`
     :`<button class="pbt-b" id="pbMenu" title="More">≡</button><span class="pbt-g small">Tap a player</span><span></span>`;
   pbPanel(k,p,dg,pos);
   const tb=(id,f)=>{const b=$(id);if(b)b.onclick=f};
@@ -116,7 +119,7 @@ function pbField(k){const p=pbCur(k);if(!p||!$('pbFld'))return;const side=pbDraw
   tb('tbStar',()=>pbEdit(k,dg=>{dg.st=dg.st||{};if(dg.st[pos])delete dg.st[pos];else dg.st[pos]=1}));
   const styl=(f)=>{PB[f]=PB[f]?0:1;if(f==='z'&&PB.z)PB.d=PB.d;pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r||!r.segs.length){pbField(k);return false}const s=r.segs[r.segs.length-1];if(PB[f])s[f]=1;else delete s[f]})};
   tb('tbZig',()=>styl('z'));tb('tbDash',()=>styl('d'));
-  tb('tbEnd',()=>pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r)return false;r.end={arrow:'tee',tee:'none',none:'arrow'}[r.end||'arrow']}));
+  tb('tbEnd',()=>pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r)return false;r.end={arrow:'tee',tee:'ring',ring:'dot',dot:'none',none:'arrow'}[r.end||'arrow']}));
   tb('tbCv',()=>pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r)return false;if(r.cv)delete r.cv;else r.cv=1}));
   tb('tbDel',()=>pbEdit(k,dg=>{dg.rt=(dg.rt||[]).filter(r=>r.pos!==pos)}));
   tb('tbOk',()=>{PB.pos=null;PB.panel='';PB.z=PB.d=0;pbPut(k,{},1);pbField(k)});
@@ -176,8 +179,8 @@ function pbWireField(k,p){const svg=$('pbField');if(!svg)return;const side=pbDra
     PB.drag.base=JSON.parse(JSON.stringify(pmxUp(pbCur(k).dg,side)));svg.setPointerCapture(ev.pointerId);ev.preventDefault()};
   svg.onpointermove=ev=>{const d=PB.drag;if(!d||d.kind==='tap')return;const xy=pt(ev);const dx=xy[0]-d.start[0],dy=xy[1]-d.start[1];if(!d.moved&&Math.hypot(dx,dy)<2.2)return;d.moved=true;
     const dg=JSON.parse(JSON.stringify(d.base));
-    if(d.kind==='pl'){const o=dg.pl[d.pos];dg.pl[d.pos]=[Math.round((o[0]+dx)*10)/10,Math.round((o[1]+dy)*10)/10];(dg.rt||[]).forEach(r=>{if(r.pos===d.pos&&!r.s)r.segs.forEach(q=>{q.x=Math.round((q.x+dx)*10)/10;q.y=Math.round((q.y+dy)*10)/10})})}
-    else if(d.kind==='pt'){const [ri,si]=d.ref.split(':').map(Number);const q=dg.rt[ri].segs[si];q.x=xy[0];q.y=xy[1]}
+    if(d.kind==='pl'){const o=dg.pl[d.pos];dg.pl[d.pos]=[Math.round((o[0]+dx)*10)/10,Math.round((o[1]+dy)*10)/10];(dg.rt||[]).forEach(r=>{if(r.pos===d.pos&&!r.s)r.segs.forEach(q=>{q.x=Math.round((q.x+dx)*10)/10;q.y=Math.round((q.y+dy)*10)/10;if(q.c)q.c=q.c.map((v,i)=>Math.round((v+(i%2?dy:dx))*10)/10)})})}
+    else if(d.kind==='pt'){const [ri,si]=d.ref.split(':').map(Number);const R=dg.rt[ri],q=R.segs[si],ox=d.base.rt[ri].segs[si].x,oy=d.base.rt[ri].segs[si].y,mx=xy[0]-ox,my=xy[1]-oy;q.x=xy[0];q.y=xy[1];if(q.c){const b=d.base.rt[ri].segs[si].c;q.c=[b[0],b[1],b[2]+mx,b[3]+my]}const nx=R.segs[si+1];if(nx&&nx.c){const b=d.base.rt[ri].segs[si+1].c;nx.c=[b[0]+mx,b[1]+my,b[2],b[3]]}}
     else if(d.kind==='zn'){const z=dg.zn[d.pos];z.dx=Math.round(((z.dx||0)+dx)*10)/10;z.dy=Math.round(((z.dy||0)+dy)*10)/10}
     d.cur=dg;const p2=pbCur(k);$('pbFld').innerHTML=pmxSvg(dg,{side,edit:true,sel:d.kind==='pl'?d.pos:PB.pos,fade:true,names:PB.names?pbDoc(k).names:null,rush:side==='D'?pbRush(k):0});
     const s2=$('pbField');s2.onpointermove=svg.onpointermove;s2.onpointerup=svg.onpointerup;try{s2.setPointerCapture(ev.pointerId)}catch(e){}};
@@ -280,3 +283,17 @@ function pbPrintRun(k,O){const t=TEAMS[k];const A=pbPlays(k);const L=(O.ids||[])
   else if(O.style==='tree'){extra=`.tr{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.tr div{border:1px solid #ccc}.tr h3{margin:2px 4px;font-size:15px}`;
     body=head+`<div class="tr">${PMX_TREE.map((x,i)=>{const dg={v:2,pl:{X:[60,117]},rt:[{pos:'X',end:'arrow',segs:pmxTree([60,117],i)}]};return `<div><h3>${i} · ${x[0].toUpperCase()}</h3>${pmxSvg(dg,{side:'O',crop:true})}</div>`}).join('')}</div><p style="font-family:Arial;font-size:12px">Numbers are the same from either side: the break goes toward the ball (inside) or the sideline (outside) depending on where the player lines up.</p>`}
   printPage(`${t.short} ${t.grade} ${PB_PRINT.find(x=>x[0]===O.style)[1]}`,css+extra,body+font)}
+
+/* ---------- suggested plays ---------- */
+function pbSuggHtml(k){if(typeof PB_SUGG==='undefined')return '';const lv=PB.slv||lvOf(k);const have=new Set(pbPlays(k).map(p=>p.name.toUpperCase()));
+  const L=PB_SUGG.filter(x=>lv==='all'||x.lv.includes(lv));
+  return `<div class="panel"><h2>Suggested plays <span class="r">${L.length}</span></h2><p class="small">Proven flag football concepts from coaching sites and videos, sorted by age. ⚠ marks plays that may run into a P2P rule (screening, extra handoffs, backward passes): check with the league before you install one. Add a play to put it in your playbook, then tweak it in the editor.</p>
+    <div class="chips">${Object.entries(LV).map(([v,l])=>`<button class="chip ${lv===v?'on':''}" data-slv="${v}">${esc(l)}</button>`).join('')}<button class="chip ${lv==='all'?'on':''}" data-slv="all">All</button></div></div>
+   <div class="pbgrid sugg">${L.map(x=>{const i=PB_SUGG.indexOf(x);const warn=/borderline|confirm|check whether|legal only|not legal/i.test(x.why);return `<div class="pbc"><span class="no">💡</span>${pmxSvg(pbSuggDg(x),{side:'O',title:x.n})}
+     <div class="nm">${esc(x.n)}</div><div class="tg">${esc(x.form)} · ${esc(x.tag)}</div>
+     <div class="sw">${warn?'⚠ ':''}${esc(x.why)}</div><details><summary>Who does what</summary><div class="sw">${esc(x.how)}</div></details>
+     <div class="btnrow">${have.has(x.n.toUpperCase())?'<span class="small">In your playbook ✔</span>':`<button class="btn sm" data-sadd="${i}">+ Add to playbook</button>`}${x.yt?`<a class="btn ghost sm" href="${esc(x.yt)}" target="_blank" rel="noopener">▶ Video</a>`:''}${x.src&&x.src!==x.yt?`<a class="small" href="${esc(x.src)}" target="_blank" rel="noopener">Source</a>`:''}</div></div>`}).join('')}</div>`}
+function pbSuggWire(k){document.querySelectorAll('[data-slv]').forEach(b=>b.onclick=()=>{PB.slv=b.dataset.slv;renderAll()});
+  document.querySelectorAll('[data-sadd]').forEach(b=>b.onclick=()=>{const x=PB_SUGG[+b.dataset.sadd];const C=Object.assign({O:[],D:[]},pbDoc(k).cats||{});if(!C.O.includes('Suggested'))C.O=pbCats(k,'O').concat('Suggested');
+    const p={id:rid(),num:'',name:x.n.toUpperCase(),side:'O',cats:['Suggested'],tag:x.tag,desc:x.why,reads:x.how,dg:pbSuggDg(x)};
+    pbPut(k,{plays:(pbDoc(k).plays||[]).concat(p),cats:C},1);toast('Added to the playbook under Suggested. Give it a number when it joins the book.');renderAll()})}

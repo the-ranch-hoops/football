@@ -8,7 +8,7 @@ Served by GitHub Pages at https://the-ranch-hoops.github.io/football/ (same Fire
 | Bears 1/2 (Adam Alfaro / Brett Wininger) | `/football/bears/` | `fbears` |
 | Buffaloes 3/4 (Niko Sirios, Adam assisting) | `/football/buffs34/` | `fbuf34` |
 | Buffaloes 5/6 (Kevin Mason / Niko Sirios) | `/football/buffs56/` | `fbuf56` |
-| Lady Longhorns (later, Brett) | not built yet | `flong` (reserved) |
+| Longhorns 3/4 Girls (Brett Wininger / Kyle Clark) | `/football/longhorns/` | `flong` |
 | Coaches' Hub | `/football/coach/` | |
 
 Team names are placeholders until the spring teams are assigned in January: change them in `app/teams.js`.

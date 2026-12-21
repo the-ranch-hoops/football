@@ -47,3 +47,25 @@ before "Add football rules" → copy it) and commit; the deploy job republishes 
 
 Until this is published, the football Hub shows a yellow "Coach-only football data is locked" note and
 can't load or save rosters, schedules or game-day sheets.
+
+
+## Film library (December 2026): one more block
+
+The Hub's **Film** tab keeps game film (football and basketball) in a new `fbfilm` collection. Niko and Adam add and
+edit films; a football team's other coaches (Brett, Kevin) can watch the films tagged with their team. Nothing else changes.
+
+Paste this into the basketball repo's `firestore.rules`, on the line **just above** `    match /teams/{t} {`
+(GitHub: open the file, pencil to edit, paste, **Commit changes** to `main`; the Deploy action publishes it):
+
+```
+    // Game film library (football and basketball), from the football Hub's Film tab. Niko/Adam add and edit;
+    // a football team's other coaches can watch the films tagged with their team (field fb).
+    match /fbfilm/{id} {
+      allow read: if isCoach() || (resource.data.fb is string && isTeamCoach(resource.data.fb));
+      allow write: if isCoach();
+    }
+
+```
+
+Or replace the whole file with `shared/firestore.rules` from this repo (it's the live file plus this block;
+`firestore.rules.diff` shows the difference). Until it's published, the Film tab says it's waiting on the rules.
