@@ -10,6 +10,22 @@ function svStart(){if(SV.on)return;SV.on=true;
 // '3/4' → the league's '3rd/4th Grade' (the coed division); the Longhorns (girls:true) get the Girls division.
 function svDivFor(divs,grade,girls){const [x,y]=String(grade||'').split('/');const ord=n=>n+(['th','st','nd','rd'][+n]||'th');
   const want=`${ord(x)}/${ord(y)}`.toLowerCase();return divs.find(d=>String(d).toLowerCase().startsWith(want)&&!/girl/i.test(d)===!girls)}
+// Point differential, shown with a sign.
+function svPdN(r){return r.pf==null||r.pa==null?null:(+r.pf)-(+r.pa)}
+function svPd(r){const v=svPdN(r);return v==null?'':(v>0?'+':'')+v}
+// "Both cities": every team in the division from Temecula and Murrieta in one table, ranked by
+// point differential, then fewest points allowed, then most points scored.
+function svCombined(L){const R=[];L.forEach(d=>(d.standings||[]).forEach(r=>R.push({d,r})));if(!R.length)return '';
+  const n=v=>v==null||v===''?null:+v;
+  R.sort((a,b)=>{const pa=svPdN(a.r),pb=svPdN(b.r);if(pa!==pb)return pa==null?1:pb==null?-1:pb-pa;
+    const A=n(a.r.pa),B=n(b.r.pa);if(A!==B)return A==null?1:B==null?-1:A-B;const F=n(a.r.pf),G=n(b.r.pf);return F===G?0:F==null?1:G==null?-1:G-F});
+  const op=SV.open&&R.find(x=>x.d.id===SV.open.doc&&x.r.team===SV.open.team);
+  const G=[];L.forEach(d=>(d.games||[]).forEach(x=>G.push({d,x})));G.sort((a,b)=>String(a.x.date||'').localeCompare(String(b.x.date||''))||String(a.x.time||'').localeCompare(String(b.x.time||''))||a.d.site.localeCompare(b.d.site));
+  const res=`<div class="panel"><h2>Results · both cities <span class="r">${G.length} games</span></h2>${G.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>City</th><th>Top (home)</th><th></th><th>Bottom (away)</th><th></th><th>Field</th></tr></thead><tbody>${G.map(({d,x})=>`<tr><td>${x.date?fmtD(x.date):''}${x.time?' '+t12(x.time):''}</td><td>${esc(d.site)}</td><td>${esc(x.home)}</td><td>${x.hs??''}</td><td>${esc(x.away)}</td><td>${x.as??''}</td><td>${esc(x.field||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games posted.</p>'}</div>`;
+  return `<div class="g2 sv"><div class="panel"><h2>Both cities · ${esc(L[0].div)} standings <span class="r">ranked by PD, then PA (fewest), then PF</span></h2>
+   <div class="scroll"><table><thead><tr><th>#</th><th>Team</th><th>City</th><th>W-L</th><th>PF</th><th>PA</th><th>PD</th></tr></thead><tbody>
+   ${R.map(({d,r},i)=>`<tr data-svt="${esc(d.id)}|${esc(r.team)}" style="cursor:pointer"><td>${i+1}</td><td>${r.logo&&/^https:\/\/cdn\d\.sportngin\.com\//.test(r.logo)?`<img src="${esc(r.logo)}" alt="" loading="lazy" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px">`:''}<u>${esc(r.team)}</u>${r.full&&r.full!==r.team?`<div class="small">${esc(r.full)}</div>`:''}</td><td>${esc(d.site)}</td><td>${svRec(r)}</td><td>${r.pf??''}</td><td>${r.pa??''}</td><td><b>${svPd(r)}</b></td></tr>`).join('')}</tbody></table></div>
+   ${op?svTeam(op.d,op.r.team):''}</div>${res}</div>`}
 function svRec(r){return `${r.w||0}-${r.l||0}${r.t?'-'+r.t:''}`}
 RENDER.season=function(){svStart();const D=SV.docs;
   if(D==null){$('main').innerHTML='<div class="panel">Loading league data…</div>';return}
@@ -29,8 +45,9 @@ RENDER.season=function(){svStart();const D=SV.docs;
      <div class="chips" style="margin-top:6px"><button class="chip ${SV.site==='all'?'on':''}" data-svl="all">Both cities</button>${sites.map(s=>`<button class="chip ${SV.site===s?'on':''}" data-svl="${esc(s)}">${esc(s)}</button>`).join('')}</div>
      <div class="chips" style="margin-top:6px">${divs.map(d=>`<button class="chip ${SV.div===d?'on':''}" data-svd="${esc(d)}">${esc(d)}</button>`).join('')}</div>
      ${SV.season!==P2P_SEASON?`<p class="small">Baseline from ${esc(SV.season)} until the ${esc(P2P_SEASON)} rosters go live.</p>`:''}</div>
-   ${L.map(d=>`<div class="g2 sv"><div class="panel"><h2>${esc(d.site)} · ${esc(d.div)} standings${d.url?` <a class="r small" href="${esc(d.url)}" target="_blank" rel="noopener">P2P site ↗</a>`:''}</h2>
-      ${(d.standings||[]).length?`<table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>PF</th><th>PA</th></tr></thead><tbody>${d.standings.map((r,i)=>`<tr data-svt="${esc(d.id)}|${esc(r.team)}" style="cursor:pointer"><td>${i+1}</td><td>${r.logo&&/^https:\/\/cdn\d\.sportngin\.com\//.test(r.logo)?`<img src="${esc(r.logo)}" alt="" loading="lazy" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px">`:''}<u>${esc(r.team)}</u>${r.full&&r.full!==r.team?`<div class="small">${esc(r.full)}</div>`:''}</td><td>${svRec(r)}</td><td>${r.pf??''}</td><td>${r.pa??''}</td></tr>`).join('')}</tbody></table>`:'<p class="small">No standings posted.</p>'}
+   ${SV.site==='all'&&L.length>1?svCombined(L):''}
+   ${(SV.site==='all'&&L.length>1?[]:L).map(d=>`<div class="g2 sv"><div class="panel"><h2>${esc(d.site)} · ${esc(d.div)} standings${d.url?` <a class="r small" href="${esc(d.url)}" target="_blank" rel="noopener">P2P site ↗</a>`:''}</h2>
+      ${(d.standings||[]).length?`<table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>PF</th><th>PA</th><th>PD</th></tr></thead><tbody>${d.standings.map((r,i)=>`<tr data-svt="${esc(d.id)}|${esc(r.team)}" style="cursor:pointer"><td>${i+1}</td><td>${r.logo&&/^https:\/\/cdn\d\.sportngin\.com\//.test(r.logo)?`<img src="${esc(r.logo)}" alt="" loading="lazy" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px">`:''}<u>${esc(r.team)}</u>${r.full&&r.full!==r.team?`<div class="small">${esc(r.full)}</div>`:''}</td><td>${svRec(r)}</td><td>${r.pf??''}</td><td>${r.pa??''}</td><td>${svPd(r)}</td></tr>`).join('')}</tbody></table>`:'<p class="small">No standings posted.</p>'}
       ${SV.open&&SV.open.doc===d.id?svTeam(d,SV.open.team):''}</div>
      <div class="panel"><h2>Results <span class="r">${(d.games||[]).length} games</span></h2>
       ${(d.games||[]).length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Top (home)</th><th></th><th>Bottom (away)</th><th></th><th>Field</th></tr></thead><tbody>${d.games.map(x=>`<tr><td>${x.date?fmtD(x.date):''}${x.time?' '+t12(x.time):''}</td><td>${esc(x.home)}</td><td>${x.hs??''}</td><td>${esc(x.away)}</td><td>${x.as??''}</td><td>${esc(x.field||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games posted.</p>'}</div></div>`).join('')||'<div class="panel">Nothing for this division.</div>'}${svPlayersPanel()}`;
