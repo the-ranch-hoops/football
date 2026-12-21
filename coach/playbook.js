@@ -1,118 +1,282 @@
-/* ===== Coaches' Hub: Playbook =====
-   Numbered offensive plays, defensive calls and line checks for each team, each with a field diagram the coach
-   draws (drag players, tap out routes). Starts from the Fall 2026 lists in the Buffaloes Film Pads (names only:
-   the diagrams and notes are yours to add). Prints a call sheet and play cards; Practice and Game day use the numbers.
-   Stored coach-only in teams/<k>/hub/playbook: {plays:[{id,num,name,side:'O'|'D'|'X',form,desc,reads,dg}]}. */
-const PB={data:{},on:{},side:LS.get('pb.side','O'),q:'',sel:null,tool:'move',kind:'route',drag:null,form:''};
-// Fall 2026 lists from the Film Pads (same text in both pads; the 3/4 pad uses P34, the 5/6 pad P56).
+/* ===== Coaches' Hub: Playbook (built like Playmaker X) =====
+   Offense ○ / Defense ✕, categories with counts, numbered play cards, and an editor that works the Playmaker X way:
+   tap a player, tap the field to lay out his route; the toolbar sets settings, route tree 0–9, star, motion (zigzag),
+   dashed, the end (arrow / T / none), rounded corners, clear. Drawing lives in pbdraw.js.
+   Stored coach-only in teams/<k>/hub/playbook:
+     {plays:[{id,num,name,side:'O'|'D'|'X',cats:[],tag,desc,reads,dg}], cats:{O:[],D:[]}, names:{POS:'Name'}}
+   side 'X' = line checks / audibles (offense pictures, kept in their own list). */
+const PB={data:{},on:{},side:LS.get('pb.side','O'),q:'',cat:LS.get('pb.cat',''),open:null,pos:null,z:0,d:0,panel:'',undo:[],drag:null,anim:null,names:LS.get('pb.names',0),saveT:null};
 const PB_P34=['BASE LEFT','BASE LEFT - PA BOOT RIGHT - FLOOD','BASE LEFT - FLIPPER RPO','BASE LEFT - FLIPPER - REV/FAKE RIGHT','BASE LEFT - MOTION - CHEETAH','BASE RIGHT','QUADS - BLITZ BEATER L','QUADS - BLITZ BEATER X','QUADS - BLITZ BEATER Y','QUADS - X UNDER','QUADS - Y UNDER','TRIPS RIGHT - COMEBACK','TRIPS LEFT - COMEBACK','TRIPS LEFT - BUNCH - AUSSIE - BLITZ BEATER','BASE RIGHT - GEORGIA','DOUBLE BASE - FLIPPER - Y','DOUBLE BASE - FLIPPER - X','SPLIT - FLIPPER - REVERSE RY','BASE RIGHT - FLIPPER RPO','BASE RIGHT - REVERSE','BASE RIGHT - MOTION - CHEETAH','BASE RIGHT - FLIPPER - REV/FAKE LEFT','BASE RIGHT - PA BOOT LEFT - FLOOD','BASE RIGHT - STRETCH / SLANT','BASE LEFT - REVERSE','BASE LEFT - Y SLANT','BASE - MOTION OUT - PUMP / GO','DOUBLE BASE - CROSSERS - X SMASH','DOUBLE BASE - CROSSERS - Y SMASH','TRIPS RIGHT - BANANA','TRIPS RIGHT - CIRCLE','TRIPS RIGHT - FLAG','TRIPS RIGHT - JET SWEEP LEFT','TRIPS RIGHT - SCREEN RIGHT','TRIPS RIGHT - COWBOY BOOT','TRIPS LEFT - BANANA','TRIPS LEFT - FLAG','TRIPS LEFT - JET SWEEP RIGHT','TRIPS LEFT - SCREEN LEFT','TRIPS LEFT - MOTION - REVERSE','QUADS - TWISTER','QUADS - THUNDER','QUADS - LIGHTNING','QUADS - SLOT SEAMS','QUADS - SLOT SCREENS','QUADS - CENTER X','QUADS - BLITZ BEATER R','QUADS - GOAL LINE - RANDY','SPLIT - CROSSERS','SPLIT - CROSSERS R - PA PASS','SPLIT - QUICK RPO RIGHT','SPLIT - QUICK RPO LEFT','BOX - YL CROSS','BOX - XR CROSS','BOX - FILL','WAVE RIGHT','WAVE LEFT','WAVE RIGHT - OPTION','WAVE LEFT - OPTION','TRIPS - DOUBLE PASS RIGHT','TRIPS LEFT - DOUBLE PASS','QUADS - NO MOTION - L JET SWEEP','QUADS - NO MOTION - R JET SWEEP','QUADS - Y2K','QUADS - X2K','QUADS - Y UNDER LATERAL','QUADS - X UNDER LATERAL'];
 const PB_P56=['TRIPS RIGHT - FLAG','TRIPS LEFT - FLAG','TRIPS LEFT - BUNCH - BANANA LEFT','TRIPS LEFT - BUNCH - AUSSIE - BLITZ BEATER','TRIPS LEFT - BUNCH - OPTIONS','TRIPS RIGHT - AUSSIE - XR WHIP','BASE RIGHT - AUSSIE - MOTION','BASE LEFT - AUSSIE - MOTION - PA BOOT RIGHT','QUADS - NO MOTION - SONIC TOOTHBRUSH R','QUADS - BLITZ BEATER - L','QUADS - BLITZ BEATER - X','QUADS - BLITZ BEATER - R OPTION 2','QUADS - AUSSIE - WIDE QUICK HITTERS','QUADS - DOUBLE WHIPS','DOUBLE BASE - FAKE PITCH','DOUBLE BASE - FLIPPER - Y','DOUBLE BASE - FLIPPER - X','DOUBLE BASE - CROSSERS'];
 const PB_COVS=['RALPHIE','RALPHIE DOG','RALPHIE DBL BOWSER','MAN UNDER','ROBBER','CURRY','CURRY ROBBER','CURRY SHELL','KOBE','ACE','ACE DROP ZONE','ACE CORNER BLITZ','ACE PRESS','Q','Q PREVENT','BUFFALO SOLDIER','EDGE STOP DBL DOG','BUFFALO BILL','BUFFALO NICKEL'];
 const PB_RUSH=['DOG','DOUBLE DOG','MIDDLE DOG','BLITZ'];
 const PB_CHECKS=['RADDISH','HARD RADDISH','LETTUCE','HARD LETTUCE','MUSTARD','HORSESHOE','RANDY','FOLSOM FIELD','FOLSOM ONLY','AUSSIE','ALASKA'];
 const PB_SEED={fbuf34:PB_P34,fbuf56:PB_P56};
-const PBSIDE={O:'Offense',D:'Defense',X:'Line checks'};
-// Field: 30 yards wide (x 0–300), line of scrimmage at y=110; offense below it, defense above. 10 units = 1 yard.
-const LOS=110,OPOS=['X','L','C','Q','R','Y'],DPOS=['FS','SS','DEEP','DOG','BOWSER1','BOWSER2'];
-const OSTART={X:[30,116],L:[95,118],C:[150,116],Q:[150,150],R:[205,118],Y:[270,116]};
-const DSTART={FS:[150,20],SS:[60,55],DEEP:[240,55],DOG:[150,80],BOWSER1:[110,40],BOWSER2:[190,40]};
-const RKIND={route:{lab:'Route',dash:'',w:2.6,col:'#111'},motion:{lab:'Motion',dash:'6 5',w:2.2,col:'#555'},ball:{lab:'Ball / handoff',dash:'2 4',w:3,col:'#b3261e'},rush:{lab:'Rush',dash:'',w:2.6,col:'#b3261e'},zone:{lab:'Zone drop',dash:'4 3',w:2.4,col:'#1d4ed8'}};
-function pbSub(k){if(PB.on[k])return;PB.on[k]=FB.db.doc(`teams/${k}/hub/playbook`).onSnapshot(s=>{PB.data[k]=s.exists?s.data():{};if(['playbook','practice','game'].includes(H.view)&&H.k===k)renderSoon()},e=>{PB.data[k]=PB.data[k]||{};if(e&&e.code==='permission-denied'){H.denied=true;banner()}})}
-function pbPlays(k){return ((PB.data[k]||{}).plays||[]).slice().sort((a,b)=>(a.side||'').localeCompare(b.side||'')||(+a.num||999)-(+b.num||999)||String(a.name).localeCompare(String(b.name)))}
-function pbSave(k,plays){const d={plays,at:Date.now(),by:myName()};PB.data[k]=d;renderSoon();return FB.db.doc(`teams/${k}/hub/playbook`).set(d).catch(e=>toast('Didn’t save: '+(e.code||e.message)))}
-function pbForm(name){const s=String(name||'').split(' - ')[0].trim();return s}
-function pbDefaultDg(side){const pl={};OPOS.forEach(p=>pl[p]=OSTART[p].slice());if(side==='D'){const deep=((TEAMS[H.k]||{}).grade==='5/6');DPOS.forEach(p=>{pl[p]=DSTART[p].slice();if(deep&&p.startsWith('BOWSER'))pl[p][1]=LOS-100})}return {pl,rt:[]}}
-function pbDrawn(p){return !!(p&&p.dg&&((p.dg.rt||[]).length||p.dg.moved))}
-function pbSeed(k){const L=[];(PB_SEED[k]||[]).forEach((n,i)=>L.push({id:rid(),num:i+1,name:n,side:'O',form:pbForm(n),desc:'',reads:''}));
-  PB_COVS.forEach(n=>L.push({id:rid(),num:'',name:n,side:'D',form:'',desc:'',reads:''}));PB_CHECKS.forEach(n=>L.push({id:rid(),num:'',name:n,side:'X',form:'',desc:'',reads:''}));return L}
-const plab2=s=>String(s).replace(/\d$/,'');
-// SVG field + players + routes. opt.small: card size; opt.edit: interactive ids.
-function pbSvg(p,opt){opt=opt||{};const dg=p.dg||pbDefaultDg(p.side);const pl=dg.pl||pbDefaultDg(p.side).pl;const sel=opt.sel;
-  const yard=y=>`<line x1="0" y1="${y}" x2="300" y2="${y}" stroke="#fff" stroke-opacity=".35" stroke-width="1"/>`;
-  let g=`<rect x="0" y="0" width="300" height="200" fill="#3d7a46"/>${[30,50,70,90,130,150,170,190].map(yard).join('')}<line x1="0" y1="${LOS}" x2="300" y2="${LOS}" stroke="#fff" stroke-width="2"/>`;
-  const rush=p.side==='D'||opt.rushMark,rm=LOS-(((TEAMS[opt.k||H.k]||{}).grade==='5/6')?100:70);if(rush)g+=`<line x1="0" y1="${rm}" x2="300" y2="${rm}" stroke="#ffd54a" stroke-width="1.5" stroke-dasharray="6 5"/>`;
-  g+=`<defs><marker id="ah${opt.uid||''}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>`;
-  (dg.rt||[]).forEach((r,i)=>{const s=pl[r.pos];if(!s||!(r.pts||[]).length)return;const K=RKIND[r.k]||RKIND.route;const pts=[s].concat(r.pts.map(q=>Array.isArray(q)?q:[q.x,q.y]));
-    g+=`<polyline points="${pts.map(q=>q.join(',')).join(' ')}" fill="none" stroke="${K.col}" stroke-width="${K.w}" stroke-dasharray="${K.dash}" stroke-linejoin="round" marker-end="url(#ah${opt.uid||''})" ${opt.edit?`data-rt="${i}"`:''}/>`});
-  const dot=(pos,xy,def)=>{const on=sel===pos;const lab=plab2(pos);return `<g ${opt.edit?`data-pl="${pos}" style="cursor:grab"`:''}><circle cx="${xy[0]}" cy="${xy[1]}" r="${opt.small?9:11}" fill="${def?'#fff':'var(--c1,#CFB87C)'}" stroke="${on?'#ffd54a':'#111'}" stroke-width="${on?4:1.5}"/>${def?`<text x="${xy[0]}" y="${xy[1]+3.5}" text-anchor="middle" font-size="${lab.length>3?6:9}" font-weight="800" fill="#111" font-family="Arial">${esc(lab.slice(0,4))}</text>`:`<text x="${xy[0]}" y="${xy[1]+3.5}" text-anchor="middle" font-size="10" font-weight="900" fill="var(--on1,#111)" font-family="Arial">${esc(lab)}</text>`}</g>`};
-  OPOS.forEach(pos=>{if(pl[pos])g+=p.side==='D'?`<g opacity=".45">${dot(pos,pl[pos],false)}</g>`:dot(pos,pl[pos],false)});
-  if(p.side==='D')DPOS.forEach(pos=>{if(pl[pos])g+=dot(pos,pl[pos],true)});
-  return `<svg class="fld" viewBox="0 0 300 200" ${opt.edit?'id="pbField"':''} role="img" aria-label="${esc((p.num?p.num+' ':'')+(p.name||''))} diagram">${g}</svg>`}
-function pbDiagram(k,id,opt){const p=pbPlays(k).find(x=>x.id===id);return p?pbSvg(p,Object.assign({uid:'d'+id},opt||{})):''}
+const PB_CATCOL=['#E50101','#FF7A00','#E1C501','#00746B','#0273CF','#8E24AA','#4D4D4D','#E91E8C','#6D4C41','#2E7D32'];
+const PB_D34={pl:{B1:[50,PMX_LOS.D+3*PMX_YD],DOG:[150,PMX_LOS.D+7*PMX_YD],B2:[250,PMX_LOS.D+3*PMX_YD],SS:[85,PMX_LOS.D+8*PMX_YD],FS:[215,PMX_LOS.D+8*PMX_YD],DEEP:[150,PMX_LOS.D+12*PMX_YD]},
+  lab:{B1:'B',B2:'B',DEEP:'DP'},col:{FS:'#E1C501',SS:'#00746B',DEEP:'#0273CF',DOG:'#E50101',B1:'#4D4D4D',B2:'#4D4D4D'}};
+function pbNewDg(k,side){const dg=pmxNew(side==='D'?'D':'O');if(side==='D'&&(TEAMS[k]||{}).grade==='3/4')Object.assign(dg,JSON.parse(JSON.stringify(PB_D34)));return dg}
+const pbDrawSide=p=>p&&p.side==='D'?'D':'O';
+function pbSub(k){if(PB.on[k])return;PB.on[k]=FB.db.doc(`teams/${k}/hub/playbook`).onSnapshot(s=>{if(PB.saveT&&H.k===k)return;PB.data[k]=s.exists?s.data():{};if(['playbook','practice','game'].includes(H.view)&&H.k===k&&!PB.drag)renderSoon()},e=>{PB.data[k]=PB.data[k]||{};if(e&&e.code==='permission-denied'){H.denied=true;banner()}})}
+function pbDoc(k){return PB.data[k]||{}}
+function pbPlays(k){return (pbDoc(k).plays||[]).slice().sort((a,b)=>(a.side||'').localeCompare(b.side||'')||(pbNum(a)-pbNum(b))||String(a.name).localeCompare(String(b.name)))}
+const pbNum=p=>p.num===''||p.num==null||isNaN(+p.num)?9999:+p.num;
 function pbLabel(p){return `${p.num!==''&&p.num!=null?p.num+' ':''}${p.name||''}`.trim()}
+function pbForm(name){return String(name||'').split(' - ')[0].trim()}
+function pbCats(k,side){const d=pbDoc(k);const s=side==='D'?'D':'O';const L=((d.cats||{})[s]||[]).slice();
+  (d.plays||[]).filter(p=>(p.side==='D')===(s==='D')).forEach(p=>(p.cats||[]).forEach(c=>{if(!L.includes(c))L.push(c)}));return L}
+function pbCatCol(k,side,c){const i=pbCats(k,side).indexOf(c);return PB_CATCOL[(i<0?0:i)%PB_CATCOL.length]}
+// Saves: the whole doc, debounced while drawing so each tap doesn't hit the network.
+function pbPut(k,patch,now){const d=Object.assign({},pbDoc(k),patch,{at:Date.now(),by:myName()});PB.data[k]=d;
+  clearTimeout(PB.saveT);const go=()=>{PB.saveT=null;return FB.db.doc(`teams/${k}/hub/playbook`).set(d).catch(e=>toast('Didn’t save: '+(e.code||e.message)))};
+  if(now)return go();PB.saveT=setTimeout(go,600);return Promise.resolve()}
+function pbSave(k,plays,now){return pbPut(k,{plays},now)}
+function pbSeed(k){const L=[];(PB_SEED[k]||[]).forEach((n,i)=>L.push({id:rid(),num:i+1,name:n,side:'O',cats:[pbForm(n)],tag:'',desc:'',reads:'',dg:pbNewDg(k,'O')}));
+  PB_COVS.forEach((n,i)=>L.push({id:rid(),num:i+1,name:n,side:'D',cats:[n.split(' ')[0]],tag:'',desc:'',reads:'',dg:pbNewDg(k,'D')}));
+  PB_CHECKS.forEach(n=>L.push({id:rid(),num:'',name:n,side:'X',cats:[],tag:'',desc:'',reads:'',dg:pmxNew('O')}));return L}
+function pbDrawn(p){const d=p&&p.dg;return !!(d&&((d.rt||[]).length||d.v===2&&Object.keys(d.zn||{}).length))}
+function pbRush(k){return ((TEAMS[k]||{}).grade==='5/6')?10:7}
+function pbSvgFor(k,p,opt){return pmxSvg(pmxUp(p.dg,pbDrawSide(p)),Object.assign({side:pbDrawSide(p),title:pbLabel(p)},opt||{}))}
+function pbDiagram(k,id,opt){const p=pbPlays(k).find(x=>x.id===id);return p?pbSvgFor(k,p,{names:opt&&opt.names?pbDoc(k).names:null}):''}
+function pbList(k){const q=PB.q.trim().toLowerCase();const s=PB.side;
+  return pbPlays(k).filter(p=>(s==='X'?p.side==='X':s==='D'?p.side==='D':p.side==='O')&&(!PB.cat||(p.cats||[]).includes(PB.cat))&&(!q||pbLabel(p).toLowerCase().includes(q)||String(p.num)===q||(p.tag||'').toLowerCase().includes(q)))}
 
 RENDER.playbook=function(){const k=H.k,t=T();pbSub(k);
   if(!PB.data[k]){$('main').innerHTML='<div class="panel">Loading playbook…</div>';return}
   const all=pbPlays(k);
+  if(PB.open&&all.some(p=>p.id===PB.open))return pbEditor(k,all.find(p=>p.id===PB.open));
+  PB.open=null;
   if(!all.length){const seed=PB_SEED[k];$('main').innerHTML=`<div class="panel"><h2>Playbook <span class="r">${esc(t.short)} ${esc(t.grade)}</span></h2>
-     ${seed?`<p>Start from the Fall 2026 ${esc(t.grade)} playbook in your Film Pad: <b>${seed.length} numbered plays</b>, ${PB_COVS.length} defensive calls and ${PB_CHECKS.length} line checks. They come in as names; draw each diagram here when you’re ready.</p><div class="btnrow"><button class="btn" id="pbSeed">Load the Fall 2026 playbook</button></div>`
-       :`<p>No plays yet for the ${esc(t.short)}. Add your first play, or copy plays from another team’s playbook (open that team, pick a play, and use <b>Copy to…</b>).</p>`}
-     <div class="btnrow"><button class="btn ghost" id="pbNew">+ New play</button>${!seed?`<button class="btn ghost" id="pbSeedD">Add the defensive calls and line checks</button>`:''}</div></div>`;
-    if($('pbSeed'))$('pbSeed').onclick=()=>pbSave(k,pbSeed(k));
-    if($('pbSeedD'))$('pbSeedD').onclick=()=>pbSave(k,pbSeed(k));
-    $('pbNew').onclick=()=>pbNew(k);return}
-  const q=PB.q.trim().toLowerCase();const forms=[...new Set(all.filter(p=>p.side==='O').map(p=>p.form||pbForm(p.name)).filter(Boolean))].sort();
-  const L=all.filter(p=>p.side===PB.side&&(!q||pbLabel(p).toLowerCase().includes(q)||String(p.num)===q)&&(PB.side!=='O'||!PB.form||(p.form||pbForm(p.name))===PB.form));
-  const cur=all.find(p=>p.id===PB.sel);const drawn=all.filter(p=>p.side!=='X'&&pbDrawn(p)).length,total=all.filter(p=>p.side!=='X').length;
-  $('main').innerHTML=`<div class="g2w"><div><div class="panel"><h2>Playbook <span class="r">${drawn} of ${total} diagrams drawn</span></h2>
-     <div class="chips">${Object.entries(PBSIDE).map(([s,l])=>`<button class="chip ${PB.side===s?'on':''}" data-pbs="${s}">${l} (${all.filter(p=>p.side===s).length})</button>`).join('')}</div>
-     ${PB.side==='O'&&forms.length>1?`<div class="chips" style="margin-top:6px"><button class="chip ${!PB.form?'on':''}" data-pbf="">All formations</button>${forms.map(f=>`<button class="chip ${PB.form===f?'on':''}" data-pbf="${esc(f)}">${esc(f)}</button>`).join('')}</div>`:''}
-     <div class="btnrow"><input id="pbQ" data-live="1" value="${esc(PB.q)}" placeholder="Search by number or name" style="flex:1;min-width:160px"><button class="btn sm" id="pbNew">+ New ${PB.side==='O'?'play':PB.side==='D'?'call':'check'}</button><button class="btn ghost sm" id="pbSheet">🖨 Call sheet</button><button class="btn ghost sm" id="pbCards">🖨 Play cards</button></div>
-     ${PB.side==='D'?`<p class="small">Rush add-ons for any call: ${PB_RUSH.map(esc).join(' · ')} (e.g. “KOBE + DOG”).</p>`:''}
-     ${L.length?`<div class="pbgrid">${L.map(p=>`<button class="pbc ${p.id===PB.sel?'on':''}" data-pb="${esc(p.id)}">${p.side!=='X'?pbSvg(p,{small:true,uid:'c'+p.id}):''}<div class="nm">${p.num!==''&&p.num!=null?`<i>${esc(p.num)}</i>`:''}${esc(p.name||'Untitled')}</div>${p.side!=='X'&&!pbDrawn(p)?'<div class="small">Diagram not drawn yet</div>':''}${p.desc?`<div class="small">${esc(p.desc.slice(0,90))}${p.desc.length>90?'…':''}</div>`:''}</button>`).join('')}</div>`:'<p class="small">Nothing matches.</p>'}</div></div>
-   <div id="pbCol">${cur?pbEditor(k,cur):`<div class="panel"><h2>Edit a play</h2><p class="small">Pick a play to draw its diagram and add notes. Drag players into the formation, then tap <b>Draw</b>, pick a player and tap the field to lay out his route. The dashed yellow line on defense diagrams is the rush mark.</p></div>`}</div></div>`;
-  const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
-  on('[data-pbs]',b=>{PB.side=b.dataset.pbs;LS.set('pb.side',PB.side);PB.form='';renderAll()});
-  on('[data-pbf]',b=>{PB.form=b.dataset.pbf;renderAll()});
-  on('[data-pb]',b=>{PB.sel=b.dataset.pb;PB.tool='move';PB.pick=null;renderAll();const e=$('pbEd');if(e&&window.innerWidth<900)e.scrollIntoView({behavior:'smooth'})});
-  $('pbQ').oninput=()=>{PB.q=$('pbQ').value;clearTimeout(PB.qt);PB.qt=setTimeout(()=>{renderAll();const i=$('pbQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)};
-  $('pbNew').onclick=()=>pbNew(k);$('pbSheet').onclick=()=>pbSheet(k);$('pbCards').onclick=()=>pbCards(k,L.filter(p=>p.side!=='X'));
-  if(cur)pbWire(k,cur)};
-function pbNew(k){const all=pbPlays(k);const side=PB.side||'O';const nums=all.filter(p=>p.side==='O').map(p=>+p.num||0);
-  const p={id:rid(),num:side==='O'?(nums.length?Math.max(...nums)+1:1):'',name:side==='O'?'NEW PLAY':side==='D'?'NEW CALL':'NEW CHECK',side,form:'',desc:'',reads:''};
-  PB.sel=p.id;PB.side=side;pbSave(k,(PB.data[k].plays||[]).concat(p))}
-function pbEditor(k,p){const others=H.teams.filter(x=>x!==k);
-  return `<div class="panel" id="pbEd"><h2>${esc(PBSIDE[p.side])} <span class="r"><button class="btn ghost sm" id="pbClose">Close</button></span></h2>
-   <div class="fields">${p.side==='O'?`<div class="f" style="max-width:90px"><label for="pbNum">No.</label><input id="pbNum" type="number" min="0" value="${esc(p.num)}"></div>`:''}
-    <div class="f" style="flex:1"><label for="pbName">Name</label><input id="pbName" value="${esc(p.name||'')}"></div></div>
-   ${p.side!=='X'?`<div class="pbtools"><button class="chip ${PB.tool==='move'?'on':''}" data-tool="move">✋ Move players</button><button class="chip ${PB.tool==='draw'?'on':''}" data-tool="draw">✏️ Draw</button>
-     ${PB.tool==='draw'?Object.entries(RKIND).filter(([kk])=>p.side==='D'?['rush','zone','route'].includes(kk):kk!=='rush'&&kk!=='zone').map(([kk,v])=>`<button class="chip ${PB.kind===kk?'on':''}" data-kind="${kk}">${v.lab}</button>`).join(''):''}
-     <button class="chip" id="pbUndo">↶ Undo line</button><button class="chip" id="pbClear">Clear lines</button><button class="chip" id="pbReset">Reset players</button></div>
-    <p class="small" id="pbHint">${PB.tool==='move'?'Drag a player to move him.':PB.pick?`Drawing for <b>${esc(plab2(PB.pick))}</b>: tap the field to add points. Tap another player to start his line.`:'Tap the player whose line you want to draw.'}</p>
-    ${pbSvg(p,{edit:true,sel:PB.tool==='draw'?PB.pick:null,uid:'e'})}`:''}
-   <div class="f" style="margin-top:8px"><label for="pbDesc">${p.side==='X'?'What it means':'What happens'}</label><textarea id="pbDesc" rows="3" placeholder="${p.side==='O'?'e.g. Jet motion from X, fake to the jet, hand to L':p.side==='D'?'e.g. Man under, FS deep middle, DOG rushes from the mark':'e.g. Flip the play to the C'}">${esc(p.desc||'')}</textarea></div>
-   ${p.side!=='X'?`<div class="f" style="margin-top:8px"><label for="pbReads">${p.side==='O'?'Reads / coaching points':'Keys / coaching points'}</label><textarea id="pbReads" rows="2">${esc(p.reads||'')}</textarea></div>`:''}
-   <div class="btnrow"><button class="btn sm" id="pbSave">Save</button>${others.length?`<select id="pbTo" aria-label="Copy to team"><option value="">Copy to…</option>${others.map(x=>`<option value="${x}">${esc(TEAMS[x].short)} ${esc(TEAMS[x].grade)}</option>`).join('')}</select>`:''}<button class="btn ghost sm" id="pbDel">Delete</button><span class="small" id="pbMsg"></span></div></div>`}
-function pbWire(k,p){const upd=patch=>{const L=(PB.data[k].plays||[]).map(x=>x.id===p.id?Object.assign({},x,patch):x);return pbSave(k,L)};
-  const dg=()=>JSON.parse(JSON.stringify(p.dg||pbDefaultDg(p.side)));
-  $('pbClose').onclick=()=>{PB.sel=null;renderAll()};
-  $('pbSave').onclick=async()=>{const patch={name:$('pbName').value.trim()||p.name,desc:$('pbDesc').value.trim()};if($('pbNum'))patch.num=$('pbNum').value===''?'':+$('pbNum').value;if($('pbReads'))patch.reads=$('pbReads').value.trim();patch.form=p.side==='O'?pbForm(patch.name):'';await upd(patch);toast('Saved')};
-  $('pbDel').onclick=()=>{if(!sure($('pbDel')))return;PB.sel=null;pbSave(k,(PB.data[k].plays||[]).filter(x=>x.id!==p.id))};
-  if($('pbTo'))$('pbTo').onchange=async()=>{const to=$('pbTo').value;if(!to)return;pbSub(to);const cur=(PB.data[to]||{}).plays||[];
-    const copy=Object.assign({},p,{id:rid()});if(copy.side==='O'&&cur.some(x=>x.side==='O'&&+x.num===+copy.num))copy.num=Math.max(0,...cur.filter(x=>x.side==='O').map(x=>+x.num||0))+1;
-    await FB.db.doc(`teams/${to}/hub/playbook`).set({plays:cur.concat(copy),at:Date.now(),by:myName()});$('pbMsg').textContent=`Copied to ${TEAMS[to].short} ${TEAMS[to].grade}${copy.num!==p.num?' as #'+copy.num:''}.`};
-  if(p.side==='X')return;
-  document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{PB.tool=b.dataset.tool;PB.pick=null;if(PB.tool==='draw'&&p.side==='D'&&!['rush','zone','route'].includes(PB.kind))PB.kind='rush';if(PB.tool==='draw'&&p.side==='O'&&['rush','zone'].includes(PB.kind))PB.kind='route';renderAll()});
-  document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>{PB.kind=b.dataset.kind;renderAll()});
-  $('pbUndo').onclick=()=>{const d=dg();d.rt=(d.rt||[]);if(PB.pick&&d.rt.length){const last=d.rt[d.rt.length-1];if(last.pts.length>1&&last.pos===PB.pick){last.pts.pop()}else d.rt.pop()}else d.rt.pop();upd({dg:d})};
-  $('pbClear').onclick=()=>{const d=dg();d.rt=[];PB.pick=null;upd({dg:d})};
-  $('pbReset').onclick=()=>{const d=pbDefaultDg(p.side);d.rt=[];PB.pick=null;upd({dg:d})};
-  const svg=$('pbField');const pt=ev=>{const r=svg.getBoundingClientRect();const e=ev.touches?ev.touches[0]:ev;return [Math.round(Math.max(4,Math.min(296,(e.clientX-r.left)/r.width*300))),Math.round(Math.max(4,Math.min(196,(e.clientY-r.top)/r.height*200)))]};
-  const myPos=p.side==='D'?DPOS:OPOS;
-  svg.addEventListener('pointerdown',ev=>{const g=ev.target.closest('[data-pl]');const pos=g&&g.dataset.pl;
-    if(PB.tool==='move'){if(!pos)return;PB.drag={pos,d:dg()};svg.setPointerCapture(ev.pointerId);ev.preventDefault();return}
-    if(pos&&myPos.includes(pos)){PB.pick=pos;const d=dg();d.rt=d.rt||[];d.rt.push({pos,k:PB.kind,pts:[]});p.dg=d;renderAll();return}
-    if(!PB.pick){$('pbHint').innerHTML='<b>Tap one of your players first</b>, then tap the field.';return}
-    const d=dg();d.rt=d.rt||[];let r=d.rt[d.rt.length-1];if(!r||r.pos!==PB.pick){r={pos:PB.pick,k:PB.kind,pts:[]};d.rt.push(r)}{const q=pt(ev);r.pts.push({x:q[0],y:q[1]})}d.rt=d.rt.filter(x=>x.pts.length||x===r);upd({dg:d})});
-  svg.addEventListener('pointermove',ev=>{if(!PB.drag)return;const xy=pt(ev);PB.drag.d.pl[PB.drag.pos]=xy;const g=svg.querySelector(`[data-pl="${PB.drag.pos}"]`);if(g){g.querySelector('circle').setAttribute('cx',xy[0]);g.querySelector('circle').setAttribute('cy',xy[1]);g.querySelector('text').setAttribute('x',xy[0]);g.querySelector('text').setAttribute('y',xy[1]+3.5)}});
-  const end=()=>{if(!PB.drag)return;const d=PB.drag.d;d.moved=1;PB.drag=null;upd({dg:d})};svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end)}
-// Call sheet: every number and name on one page, for the sideline (and a wristband-size strip).
-function pbSheet(k){const t=TEAMS[k],A=pbPlays(k);const O=A.filter(p=>p.side==='O'),D=A.filter(p=>p.side==='D'),X=A.filter(p=>p.side==='X');
-  const col=(h,L)=>L.length?`<div class="cs"><h2>${h}</h2>${L.map(p=>`<div class="r"><b>${esc(p.num)}</b><span>${esc(p.name)}</span></div>`).join('')}</div>`:'';
-  printPage(`${t.short} ${t.grade} call sheet`,`.hd{display:flex;align-items:center;gap:10px;border-bottom:4px solid ${t.c1};margin-bottom:6px}.hd img{height:40px}.hd h1{font-size:20px;margin:0}
-    .cols{columns:3;column-gap:.25in;font-size:10.5px}.cs{break-inside:auto}.cs h2{font-size:12px;margin:6px 0 2px;letter-spacing:.08em;text-transform:uppercase;break-after:avoid}.r{display:flex;gap:6px;border-bottom:1px solid #ddd;padding:1.5px 0;break-inside:avoid}.r b{width:22px;text-align:right;flex:none}`,
-    `<div class="hd"><img src="${new URL("../"+t.path+"/logo.png",location.href).href}" alt=""><h1>${esc(t.short)} ${esc(t.grade)} · call sheet</h1></div><div class="cols">${col('Offense',O)}${col('Defense',D)}${D.length?`<div class="cs"><h2>Rush add-ons</h2>${PB_RUSH.map(r=>`<div class="r"><b></b><span>${esc(r)}</span></div>`).join('')}</div>`:''}${col('Line checks',X)}</div>`)}
-// Play cards: six diagrams to a page with notes.
-function pbCards(k,L){const t=TEAMS[k];if(!L.length){toast('No plays to print here.');return}
-  printPage(`${t.short} ${t.grade} play cards`,`.pg{display:grid;grid-template-columns:1fr 1fr;gap:.2in}.cd{border:1px solid #999;border-radius:6px;padding:6px;break-inside:avoid}.cd h3{margin:0 0 4px;font-size:13px}.cd .s{font-size:10.5px;margin-top:4px}.fld{width:100%}`,
-    `<div class="pg">${L.map(p=>`<div class="cd"><h3>${esc(pbLabel(p))}</h3>${pbSvg(p,{small:true,uid:'p'+p.id})}${p.desc?`<div class="s">${esc(p.desc)}</div>`:''}${p.reads?`<div class="s"><i>${esc(p.reads)}</i></div>`:''}</div>`).join('')}</div>`)}
+     <p>Bring in your plays: import a play file (your Fall 2026 binder comes as one), start from the Fall 2026 Film Pad list${seed?` (${seed.length} numbered plays, ${PB_COVS.length} defensive calls, ${PB_CHECKS.length} line checks)`:''}, or draw your first play.</p>
+     <div class="btnrow"><label class="btn">⬆ Import a play file<input type="file" id="pbImp" accept=".json,application/json" hidden></label>${seed?`<button class="btn ghost" id="pbSeed">Load the Film Pad list</button>`:`<button class="btn ghost" id="pbSeed">Add the defensive calls and line checks</button>`}<button class="btn ghost" id="pbNew">+ New play</button></div></div>`;
+    $('pbSeed').onclick=()=>pbSave(k,pbSeed(k),1);$('pbNew').onclick=()=>pbNew(k);$('pbImp').onchange=e=>pbImport(k,e.target.files[0]);return}
+  const s=PB.side,cats=s==='X'?[]:pbCats(k,s);if(PB.cat&&!cats.includes(PB.cat))PB.cat='';
+  const L=pbList(k);const sideAll=all.filter(p=>s==='X'?p.side==='X':p.side===s);const drawn=sideAll.filter(pbDrawn).length;
+  const lbl={O:'Offensive',D:'Defensive',X:'Line check'}[s];
+  $('main').innerHTML=`<div class="pbw"><aside class="pbside"><div class="pbod"><button class="${s==='O'?'on':''}" data-pbs="O" title="Offense" aria-label="Offense">○</button><button class="${s==='D'?'on':''}" data-pbs="D" title="Defense" aria-label="Defense">✕</button></div>
+      <button class="pbcat ${!PB.cat&&s!=='X'?'on':''}" data-pbc="">All ${lbl} Plays<b>${s==='X'?'':sideAll.length}</b></button>
+      ${cats.map(c=>`<button class="pbcat ${PB.cat===c?'on':''}" data-pbc="${esc(c)}"><i style="background:${pbCatCol(k,s,c)}"></i>${esc(c)}<b>${all.filter(p=>p.side===s&&(p.cats||[]).includes(c)).length}</b></button>`).join('')}
+      ${s!=='D'?`<button class="pbcat ${s==='X'?'on':''}" data-pbs="X">Line checks / audibles<b>${all.filter(p=>p.side==='X').length}</b></button>`:''}
+      <div class="pbsb"><button class="btn ghost sm" id="pbCatEd">✎ Edit categories</button><label class="btn ghost sm">⬆ Import<input type="file" id="pbImp" accept=".json,application/json" hidden></label><button class="btn ghost sm" id="pbExp">⬇ Export</button></div></aside>
+    <section><div class="pbtop"><input id="pbQ" data-live="1" value="${esc(PB.q)}" placeholder="Search number, name or tag"><button class="btn ghost sm" id="pbPrint">🖨 Print</button><span class="small">${drawn} of ${sideAll.length} drawn</span></div>
+     ${s==='D'?`<p class="small">Rush add-ons for any call: ${PB_RUSH.map(esc).join(' · ')}. The gold line in the editor is the ${pbRush(k)}-yard rush mark.</p>`:''}
+     <div class="pbgrid"><button class="pbc pbnew" id="pbNew"><span>+</span>NEW ${s==='D'?'DEFENSIVE':s==='X'?'LINE CHECK':'OFFENSIVE'} PLAY</button>
+     ${L.map(p=>`<button class="pbc" data-pb="${esc(p.id)}"><span class="no">${esc(p.num===''||p.num==null?'·':p.num)}</span>${(p.cats||[]).slice(0,3).map(c=>`<i class="cb" style="background:${pbCatCol(k,s==='X'?'O':s,c)}" title="${esc(c)}"></i>`).join('')}
+        ${pbSvgFor(k,p,{uid:'c'})}<div class="nm">${esc(p.name||'Untitled')}</div>${p.tag?`<div class="tg">${esc(p.tag)}</div>`:''}${!pbDrawn(p)?'<div class="tg">Not drawn yet</div>':''}</button>`).join('')}</div>
+     ${!L.length?'<p class="small">Nothing here.</p>':''}</section></div>`;
+  const on=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
+  on('[data-pbs]',b=>{PB.side=b.dataset.pbs;LS.set('pb.side',PB.side);PB.cat='';LS.set('pb.cat','');renderAll()});
+  on('[data-pbc]',b=>{PB.cat=b.dataset.pbc;LS.set('pb.cat',PB.cat);renderAll()});
+  on('[data-pb]',b=>pbOpen(b.dataset.pb));
+  $('pbNew').onclick=()=>pbNew(k);$('pbPrint').onclick=()=>pbPrintDlg(k);$('pbCatEd').onclick=()=>pbCatDlg(k);$('pbExp').onclick=()=>pbExport(k);$('pbImp').onchange=e=>pbImport(k,e.target.files[0]);
+  $('pbQ').oninput=()=>{PB.q=$('pbQ').value;clearTimeout(PB.qt);PB.qt=setTimeout(()=>{renderAll();const i=$('pbQ');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}};
+function pbOpen(id){PB.open=id;PB.pos=null;PB.panel='';PB.undo=[];PB.z=PB.d=0;renderAll();window.scrollTo(0,0)}
+function pbNew(k){const s=PB.side;const side=s==='D'?'D':s==='X'?'X':'O';const nums=pbPlays(k).filter(p=>p.side===side).map(p=>+p.num||0);
+  const p={id:rid(),num:nums.length?Math.max(...nums)+1:1,name:side==='D'?'NEW DEFENSE':side==='X'?'NEW CHECK':'NEW PLAY',side,cats:PB.cat?[PB.cat]:[],tag:'',desc:'',reads:'',dg:pbNewDg(k,side)};
+  pbSave(k,(pbDoc(k).plays||[]).concat(p),1);pbOpen(p.id)}
+
+/* ---------- the editor ---------- */
+function pbCur(k){return (pbDoc(k).plays||[]).find(p=>p.id===PB.open)}
+function pbEdit(k,fn,keepUndo){const p=pbCur(k);if(!p)return;const before=JSON.stringify(p.dg||null);const dg=JSON.parse(JSON.stringify(pmxUp(p.dg,pbDrawSide(p))));
+  if(fn(dg,p)===false)return;if(!keepUndo){PB.undo.push(before);if(PB.undo.length>40)PB.undo.shift()}
+  pbSave(k,(pbDoc(k).plays||[]).map(x=>x.id===p.id?Object.assign({},x,{dg}):x));pbField(k)}
+function pbPatch(k,patch){const p=pbCur(k);pbSave(k,(pbDoc(k).plays||[]).map(x=>x.id===p.id?Object.assign({},x,patch):x),1)}
+function pbRoute(dg,pos){return (dg.rt||[]).find(r=>r.pos===pos&&!r.s)}
+function pbEditor(k,p){const side=pbDrawSide(p),D=side==='D';const L=pbList(k);const i=L.findIndex(x=>x.id===p.id);
+  $('main').innerHTML=`<div class="pbed"><div class="pbbar"><button class="pbi" id="pbBack" title="Back to the playbook">‹</button><b class="pbt">${esc(pbLabel(p)||'Play')}</b>
+     <span class="pbic"><button class="pbi" data-pp="info" title="Play info">ⓘ</button><button class="pbi" id="pbFlip" title="Flip the play">⇋</button><button class="pbi ${PB.names?'on':''}" id="pbNames" title="Show player names">👤</button><button class="pbi" id="pbPlay" title="Walk it through">▶</button><button class="pbi" id="pbUndo" title="Undo">↶</button><button class="pbi" id="pbDup" title="Duplicate">⧉</button><button class="pbi" id="pbPrint1" title="Print this play">🖨</button></span></div>
+   <div class="pbfw"><div id="pbFld"></div>
+     <div class="pbtb" id="pbTb"></div><div class="pbpn" id="pbPn"></div>
+     ${i>0?`<button class="pbnav l" data-go="${esc(L[i-1].id)}" title="Previous play">‹</button>`:''}${i>=0&&i<L.length-1?`<button class="pbnav r" data-go="${esc(L[i+1].id)}" title="Next play">›</button>`:''}</div>
+   <p class="small pbh" id="pbHint"></p>
+   ${p.tag||p.desc||p.reads?`<div class="panel pbnotes">${p.tag?`<div class="tg">${esc(p.tag)}</div>`:''}${p.desc?`<p>${esc(p.desc)}</p>`:''}${p.reads?`<p class="small"><b>Coaching points:</b> ${esc(p.reads)}</p>`:''}</div>`:''}</div>`;
+  $('pbBack').onclick=()=>{PB.open=null;PB.pos=null;renderAll()};
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>pbOpen(b.dataset.go));
+  document.querySelector('[data-pp="info"]').onclick=()=>{PB.panel=PB.panel==='info'?'':'info';pbField(k)};
+  $('pbFlip').onclick=()=>pbEdit(k,dg=>{Object.assign(dg,pmxFlip(dg))});
+  $('pbNames').onclick=()=>{PB.names=PB.names?0:1;LS.set('pb.names',PB.names);if(PB.names&&!Object.keys(pbDoc(k).names||{}).length)toast('Pick a player, open ⚙ and type a name to show it here.');renderAll()};
+  $('pbUndo').onclick=()=>{const u=PB.undo.pop();if(u==null){toast('Nothing to undo');return}const dg=JSON.parse(u);pbSave(k,(pbDoc(k).plays||[]).map(x=>x.id===p.id?Object.assign({},x,{dg}):x));pbField(k)};
+  $('pbDup').onclick=()=>{const c=JSON.parse(JSON.stringify(p));c.id=rid();c.name=c.name+' (copy)';const nums=pbPlays(k).filter(x=>x.side===p.side).map(x=>+x.num||0);c.num=nums.length?Math.max(...nums)+1:1;pbSave(k,(pbDoc(k).plays||[]).concat(c),1);pbOpen(c.id)};
+  $('pbPlay').onclick=()=>pbAnimate(k);$('pbPrint1').onclick=()=>pbPrintRun(k,{style:'book1n',ids:[p.id],labels:'both',names:PB.names});
+  pbField(k)}
+function pbField(k){const p=pbCur(k);if(!p||!$('pbFld'))return;const side=pbDrawSide(p),D=side==='D';const dg=pmxUp(p.dg,side);const pos=PB.pos&&dg.pl[PB.pos]?PB.pos:null;PB.pos=pos;
+  $('pbFld').innerHTML=pmxSvg(dg,{side,edit:true,sel:pos,fade:true,names:PB.names?pbDoc(k).names:null,rush:D?pbRush(k):0,title:pbLabel(p)});
+  const r=pos&&pbRoute(dg,pos);
+  $('pbHint').innerHTML=!pos?`Tap a player to draw. Drag players to line them up.${D?' Defense: tap a player, then ◌ for a zone.':''}`:
+    `<b>${esc(pmxLab(dg,pos))}</b> selected: tap the field to add route points${r&&r.segs.length?' (drag the white dots to adjust)':''}. Tap another player to switch, ✓ when done.`;
+  const B=(id,ic,tt,on,dis)=>`<button class="pbt-b ${on?'on':''}" id="${id}" title="${tt}" aria-label="${tt}" ${dis?'disabled':''}>${ic}</button>`;
+  const endIc=r?{arrow:'↑',tee:'⊥',none:'│'}[r.end||'arrow']:'↑';const z=(dg.zn||{})[pos];
+  $('pbTb').innerHTML=pos?`<button class="pbt-b" id="pbMenu" title="More">≡</button><span class="pbt-g">${B('tbSet','⚙','Player settings',PB.panel==='set')}${!D?B('tbTree','⑂','Route tree',PB.panel==='tree'):B('tbZone','◌','Zone',PB.panel==='zone'||!!z)}${B('tbStar','☆','Star',(dg.st||{})[pos])}${B('tbZig','〰','Motion (zigzag)',PB.z)}${B('tbDash','┅','Dashed',PB.d)}${B('tbEnd',endIc,'Route end: arrow, T or none',0,!r)}${B('tbCv','◜','Rounded corners',r&&r.cv,!r)}${B('tbDel','⌀','Clear route',0,!r)}</span><button class="pbt-b ok" id="tbOk" title="Done">✓</button>`
+    :`<button class="pbt-b" id="pbMenu" title="More">≡</button><span class="pbt-g small">Tap a player</span><span></span>`;
+  pbPanel(k,p,dg,pos);
+  const tb=(id,f)=>{const b=$(id);if(b)b.onclick=f};
+  tb('pbMenu',()=>{PB.panel=PB.panel==='menu'?'':'menu';pbField(k)});
+  tb('tbSet',()=>{PB.panel=PB.panel==='set'?'':'set';pbField(k)});tb('tbTree',()=>{PB.panel=PB.panel==='tree'?'':'tree';pbField(k)});
+  tb('tbZone',()=>{if(!z)pbEdit(k,dg=>{dg.zn=dg.zn||{};dg.zn[pos]={t:'c',r:22,dx:0,dy:0}});PB.panel='zone';pbField(k)});
+  tb('tbStar',()=>pbEdit(k,dg=>{dg.st=dg.st||{};if(dg.st[pos])delete dg.st[pos];else dg.st[pos]=1}));
+  const styl=(f)=>{PB[f]=PB[f]?0:1;if(f==='z'&&PB.z)PB.d=PB.d;pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r||!r.segs.length){pbField(k);return false}const s=r.segs[r.segs.length-1];if(PB[f])s[f]=1;else delete s[f]})};
+  tb('tbZig',()=>styl('z'));tb('tbDash',()=>styl('d'));
+  tb('tbEnd',()=>pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r)return false;r.end={arrow:'tee',tee:'none',none:'arrow'}[r.end||'arrow']}));
+  tb('tbCv',()=>pbEdit(k,dg=>{const r=pbRoute(dg,pos);if(!r)return false;if(r.cv)delete r.cv;else r.cv=1}));
+  tb('tbDel',()=>pbEdit(k,dg=>{dg.rt=(dg.rt||[]).filter(r=>r.pos!==pos)}));
+  tb('tbOk',()=>{PB.pos=null;PB.panel='';PB.z=PB.d=0;pbPut(k,{},1);pbField(k)});
+  pbWireField(k,p)}
+function pbPanel(k,p,dg,pos){const el=$('pbPn');if(!el)return;const D=pbDrawSide(p)==='D';let h='';
+  if(PB.panel==='tree'&&pos)h=`<div class="pbpt">APPLY ROUTE TEMPLATE</div><div class="pbtree">${PMX_TREE.map((t,i)=>`<button data-tr="${i}" title="${t[0]}">${i}<small>${t[0]}</small></button>`).join('')}</div>`;
+  else if(PB.panel==='set'&&pos){const names=pbDoc(k).names||{};
+    h=`<div class="pbpt">PLAYER</div><div class="pbset"><label>Letter<input id="psLab" maxlength="3" value="${esc(pmxLab(dg,pos))}"></label>
+      <label>Name on diagrams<input id="psName" maxlength="14" value="${esc(names[pos]||'')}" placeholder="Shown with 👤"></label>
+      <div class="pbsw">${PMX_PAL.map(c=>`<button data-col="${c}" style="background:${c}" class="${pmxCol(dg,pos)===c?'on':''}" aria-label="Color ${c}"></button>`).join('')}</div>
+      <div class="pbsw">${[['c','●','Circle'],['s','■','Square'],['t','▲','Triangle']].map(([v,ic,tt])=>`<button data-shp="${v}" class="shp ${pmxShape(dg,pos,D?'D':'O')===v?'on':''}" title="${tt}">${ic}</button>`).join('')}</div></div>`}
+  else if(PB.panel==='zone'&&pos){const z=(dg.zn||{})[pos];
+    h=z?`<div class="pbpt">ZONE</div><div class="pbset"><div class="pbsw"><button data-zt="c" class="shp ${z.t==='c'?'on':''}" title="Circle">◯</button><button data-zt="r" class="shp ${z.t==='r'?'on':''}" title="Box">▭</button><button data-zt="x" class="shp" title="Remove zone">⌀</button></div>
+      ${z.t==='c'?`<label>Size<input type="range" id="zR" min="8" max="90" value="${Math.round(z.r)}"></label>`:`<label>Width<input type="range" id="zW" min="16" max="300" value="${Math.round(z.w)}"></label><label>Depth<input type="range" id="zH" min="12" max="160" value="${Math.round(z.h)}"></label>`}
+      <p class="small">Drag the shaded zone to move it.</p></div>`:''}
+  else if(PB.panel==='menu'){h=`<div class="pbpt">PLAY</div><div class="pbset pbmenu"><button class="btn ghost sm" id="pmAdd">+ Add a player</button>${pos?`<button class="btn ghost sm" id="pmRem">Remove ${esc(pmxLab(dg,pos))}</button>`:''}
+      <button class="btn ghost sm" id="pmClr">Clear all routes</button><button class="btn ghost sm" id="pmReset">Reset the formation</button><button class="btn ghost sm" id="pmDel">Delete this play</button></div>`}
+  else if(PB.panel==='info'){const cats=pbCats(k,p.side==='D'?'D':'O');
+    h=`<div class="pbpt">PLAY INFO</div><div class="pbset pbinfo"><div class="fields"><div class="f" style="max-width:80px"><label for="piNum">No.</label><input id="piNum" value="${esc(p.num??'')}"></div><div class="f" style="flex:1"><label for="piName">Name</label><input id="piName" value="${esc(p.name||'')}"></div></div>
+      <div class="f"><label for="piTag">Tag</label><input id="piTag" value="${esc(p.tag||'')}" placeholder="PASS · RED ZONE"></div>
+      <div class="f"><label>Categories</label><div class="chips">${cats.map(c=>`<button class="chip ${(p.cats||[]).includes(c)?'on':''}" data-pic="${esc(c)}">${esc(c)}</button>`).join('')}<input id="piNewCat" placeholder="+ new category" style="width:140px"></div></div>
+      <div class="f"><label for="piDesc">Notes (what happens)</label><textarea id="piDesc" rows="3">${esc(p.desc||'')}</textarea></div>
+      <div class="f"><label for="piReads">Coaching points / reads</label><textarea id="piReads" rows="2">${esc(p.reads||'')}</textarea></div>
+      ${H.teams.length>1?`<div class="f"><label for="piTo">Copy to another team</label><select id="piTo"><option value="">Pick a team…</option>${H.teams.filter(x=>x!==k).map(x=>`<option value="${x}">${esc(TEAMS[x].short)} ${esc(TEAMS[x].grade)}</option>`).join('')}</select></div>`:''}
+      <div class="btnrow"><button class="btn sm" id="piSave">Save</button><span class="small" id="piMsg"></span></div></div>`}
+  el.innerHTML=h;el.style.display=h?'':'none';
+  el.querySelectorAll('[data-tr]').forEach(b=>b.onclick=()=>pbEdit(k,dg=>{const xy=dg.pl[pos];dg.rt=(dg.rt||[]).filter(r=>r.pos!==pos||r.s);dg.rt.push({pos,end:'arrow',segs:pmxTree(xy,+b.dataset.tr)})}));
+  if($('psLab'))$('psLab').onchange=()=>pbEdit(k,dg=>{dg.lab=dg.lab||{};const v=$('psLab').value.trim().toUpperCase();if(!v||v===pos)delete dg.lab[pos];else dg.lab[pos]=v});
+  if($('psName'))$('psName').onchange=()=>{const n=Object.assign({},pbDoc(k).names||{});const v=$('psName').value.trim();if(v)n[pos]=v;else delete n[pos];pbPut(k,{names:n},1);if(v&&!PB.names){PB.names=1;LS.set('pb.names',1)}pbField(k)};
+  el.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>pbEdit(k,dg=>{dg.col=dg.col||{};dg.col[pos]=b.dataset.col}));
+  el.querySelectorAll('[data-shp]').forEach(b=>b.onclick=()=>pbEdit(k,dg=>{dg.shp=dg.shp||{};dg.shp[pos]=b.dataset.shp}));
+  el.querySelectorAll('[data-zt]').forEach(b=>b.onclick=()=>pbEdit(k,dg=>{const z=dg.zn[pos];if(b.dataset.zt==='x'){delete dg.zn[pos];PB.panel=''}else if(b.dataset.zt==='r'){z.t='r';z.w=z.w||90;z.h=z.h||60}else{z.t='c';z.r=z.r||22}}));
+  const rng=(id,key)=>{const i=$(id);if(!i)return;i.oninput=()=>{const p2=pbCur(k);const d2=pmxUp(p2.dg,'D');d2.zn[pos][key]=+i.value;p2.dg=d2;$('pbFld').innerHTML=pmxSvg(d2,{side:'D',edit:true,sel:pos,fade:true,rush:pbRush(k)});pbWireField(k,p2)};i.onchange=()=>pbEdit(k,dg=>{dg.zn[pos][key]=+i.value})};
+  rng('zR','r');rng('zW','w');rng('zH','h');
+  if($('pmAdd'))$('pmAdd').onclick=()=>pbEdit(k,dg=>{const D2=pbDrawSide(p)==='D';const base=D2?PMX_DPOS:PMX_OPOS;let n=base.find(x=>!dg.pl[x]);if(!n){let i=1;while(dg.pl['P'+i])i++;n='P'+i;dg.col=dg.col||{};dg.col[n]='#8E24AA'}dg.pl[n]=[150,PMX_LOS[D2?'D':'O']+(D2?6:3)*PMX_YD];PB.pos=n;PB.panel=''});
+  if($('pmRem'))$('pmRem').onclick=()=>pbEdit(k,dg=>{delete dg.pl[pos];dg.rt=(dg.rt||[]).filter(r=>r.pos!==pos);if(dg.zn)delete dg.zn[pos];PB.pos=null;PB.panel=''});
+  if($('pmClr'))$('pmClr').onclick=()=>pbEdit(k,dg=>{dg.rt=[];PB.panel=''});
+  if($('pmReset'))$('pmReset').onclick=()=>pbEdit(k,dg=>{const f=pbNewDg(k,pbDrawSide(p));dg.pl=f.pl;dg.lab=f.lab;dg.col=f.col;PB.panel=''});
+  if($('pmDel'))$('pmDel').onclick=()=>{if(!sure($('pmDel')))return;PB.open=null;PB.pos=null;PB.panel='';pbSave(k,(pbDoc(k).plays||[]).filter(x=>x.id!==p.id),1)};
+  if($('piSave'))$('piSave').onclick=()=>{const cats=[...el.querySelectorAll('[data-pic].on')].map(b=>b.dataset.pic);const nc=$('piNewCat').value.trim();if(nc&&!cats.includes(nc))cats.push(nc);
+    const v=$('piNum').value.trim();pbPatch(k,{num:v===''?'':isNaN(+v)?v:+v,name:$('piName').value.trim()||p.name,tag:$('piTag').value.trim(),desc:$('piDesc').value.trim(),reads:$('piReads').value.trim(),cats});
+    if(nc){const d=pbDoc(k);const s=p.side==='D'?'D':'O';const C=Object.assign({O:[],D:[]},d.cats||{});if(!C[s].includes(nc))C[s]=pbCats(k,s).concat(C[s].includes(nc)?[]:[nc]).filter((x,i,a)=>a.indexOf(x)===i);pbPut(k,{cats:C},1)}
+    PB.panel='';toast('Saved');renderAll()};
+  el.querySelectorAll('[data-pic]').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
+  if($('piTo'))$('piTo').onchange=async()=>{const to=$('piTo').value;if(!to)return;pbSub(to);const snap=await FB.db.doc(`teams/${to}/hub/playbook`).get();const cur=((snap.exists&&snap.data())||{}).plays||[];
+    const c=Object.assign(JSON.parse(JSON.stringify(p)),{id:rid()});if(c.num!==''&&cur.some(x=>x.side===c.side&&+x.num===+c.num))c.num=Math.max(0,...cur.filter(x=>x.side===c.side).map(x=>+x.num||0))+1;
+    await FB.db.doc(`teams/${to}/hub/playbook`).set(Object.assign({},(snap.exists&&snap.data())||{},{plays:cur.concat(c),at:Date.now(),by:myName()}));$('piMsg').textContent=`Copied to ${TEAMS[to].short} ${TEAMS[to].grade}${c.num!==p.num?' as #'+c.num:''}.`}}
+// Pointer handling: tap a player to select, drag to move him (his route and zone come along), tap the field to add a route point,
+// drag a white dot to move that point, drag a zone to move it.
+function pbWireField(k,p){const svg=$('pbField');if(!svg)return;const side=pbDrawSide(p);
+  const pt=ev=>{const m=svg.getScreenCTM().inverse();const q=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m);return [Math.round(Math.max(2,Math.min(298,q.x))*10)/10,Math.round(Math.max(2,Math.min(PMX_H-2,q.y))*10)/10]};
+  svg.onpointerdown=ev=>{if(PB.anim)return;const t=ev.target;const g=t.closest('[data-pl]'),h=t.closest('[data-pt]'),zn=t.closest('[data-zn]');const xy=pt(ev);
+    if(h){PB.drag={kind:'pt',ref:h.dataset.pt,start:xy,moved:false};}
+    else if(g){PB.drag={kind:'pl',pos:g.dataset.pl,start:xy,moved:false};}
+    else if(zn&&zn.dataset.zn===PB.pos){PB.drag={kind:'zn',pos:zn.dataset.zn,start:xy,moved:false};}
+    else{PB.drag={kind:'tap',start:xy,moved:false}}
+    PB.drag.base=JSON.parse(JSON.stringify(pmxUp(pbCur(k).dg,side)));svg.setPointerCapture(ev.pointerId);ev.preventDefault()};
+  svg.onpointermove=ev=>{const d=PB.drag;if(!d||d.kind==='tap')return;const xy=pt(ev);const dx=xy[0]-d.start[0],dy=xy[1]-d.start[1];if(!d.moved&&Math.hypot(dx,dy)<2.2)return;d.moved=true;
+    const dg=JSON.parse(JSON.stringify(d.base));
+    if(d.kind==='pl'){const o=dg.pl[d.pos];dg.pl[d.pos]=[Math.round((o[0]+dx)*10)/10,Math.round((o[1]+dy)*10)/10];(dg.rt||[]).forEach(r=>{if(r.pos===d.pos&&!r.s)r.segs.forEach(q=>{q.x=Math.round((q.x+dx)*10)/10;q.y=Math.round((q.y+dy)*10)/10})})}
+    else if(d.kind==='pt'){const [ri,si]=d.ref.split(':').map(Number);const q=dg.rt[ri].segs[si];q.x=xy[0];q.y=xy[1]}
+    else if(d.kind==='zn'){const z=dg.zn[d.pos];z.dx=Math.round(((z.dx||0)+dx)*10)/10;z.dy=Math.round(((z.dy||0)+dy)*10)/10}
+    d.cur=dg;const p2=pbCur(k);$('pbFld').innerHTML=pmxSvg(dg,{side,edit:true,sel:d.kind==='pl'?d.pos:PB.pos,fade:true,names:PB.names?pbDoc(k).names:null,rush:side==='D'?pbRush(k):0});
+    const s2=$('pbField');s2.onpointermove=svg.onpointermove;s2.onpointerup=svg.onpointerup;try{s2.setPointerCapture(ev.pointerId)}catch(e){}};
+  svg.onpointerup=ev=>{const d=PB.drag;PB.drag=null;if(!d)return;
+    if(d.moved&&d.cur){PB.undo.push(JSON.stringify(d.base));const p2=pbCur(k);pbSave(k,(pbDoc(k).plays||[]).map(x=>x.id===p2.id?Object.assign({},x,{dg:d.cur}):x));if(d.kind==='pl'&&!PB.pos)PB.pos=null;pbField(k);return}
+    if(d.kind==='pl'){if(PB.pos===d.pos){PB.pos=null;PB.panel=''}else{PB.pos=d.pos;if(PB.panel!=='set'&&PB.panel!=='zone'&&PB.panel!=='tree')PB.panel='';PB.z=PB.d=0}pbField(k);return}
+    if(d.kind==='tap'||d.kind==='zn'){if(!PB.pos){if(PB.panel){PB.panel='';pbField(k)}return}const pos=PB.pos;
+      pbEdit(k,dg=>{let r=pbRoute(dg,pos);if(!r){r={pos,segs:[],end:'arrow'};dg.rt=(dg.rt||[]).concat(r)}const s={x:d.start[0],y:d.start[1]};if(PB.z)s.z=1;if(PB.d)s.d=1;r.segs.push(s)})}}}
+function pbAnimate(k){const p=pbCur(k);if(!p||PB.anim)return;const side=pbDrawSide(p);const dg=pmxUp(p.dg,side);const t0=performance.now(),T=2600;
+  const step=now=>{const t=Math.min(1,(now-t0)/T);const d2=JSON.parse(JSON.stringify(dg));Object.keys(d2.pl).forEach(pos=>d2.pl[pos]=pmxAt(dg,pos,t));
+    // routes stay drawn from where they started
+    d2.rt=(dg.rt||[]).map(r=>r.s||!dg.pl[r.pos]?r:Object.assign({},r,{s:{x:dg.pl[r.pos][0],y:dg.pl[r.pos][1]}}));
+    $('pbFld').innerHTML=pmxSvg(d2,{side,names:PB.names?pbDoc(k).names:null});if(t<1)PB.anim=requestAnimationFrame(step);else setTimeout(()=>{PB.anim=null;pbField(k)},700)};
+  PB.anim=requestAnimationFrame(step)}
+
+/* ---------- categories, import / export ---------- */
+function pbCatDlg(k){const s=PB.side==='D'?'D':'O';const L=pbCats(k,s);
+  pbModal(`EDIT CATEGORIES · ${s==='D'?'DEFENSE':'OFFENSE'}`,`<p class="small">Order sets the wristband and call-sheet sections and their colors. Renaming updates every play.</p>
+    <div id="ceL">${L.map((c,i)=>`<div class="cerow"><i style="background:${PB_CATCOL[i%PB_CATCOL.length]}"></i><input value="${esc(c)}" data-ce="${i}"><button class="btn ghost sm" data-cu="${i}" ${i?'':'disabled'}>↑</button><button class="btn ghost sm" data-cx="${i}">✕</button></div>`).join('')}</div>
+    <div class="btnrow"><input id="ceNew" placeholder="New category"><button class="btn sm" id="ceAdd">Add</button></div><div class="btnrow"><button class="btn" id="ceSave">Save</button></div>`,()=>{
+    let cur=L.slice();const ren={};
+    const draw=()=>{document.querySelectorAll('[data-cu]').forEach(b=>b.onclick=()=>{collect();const i=+b.dataset.cu;[cur[i-1],cur[i]]=[cur[i],cur[i-1]];redraw()});
+      document.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{collect();cur.splice(+b.dataset.cx,1);redraw()})};
+    const collect=()=>document.querySelectorAll('[data-ce]').forEach(i=>{const o=cur[+i.dataset.ce];const v=i.value.trim();if(v&&v!==o){ren[o]=v;cur[+i.dataset.ce]=v}});
+    const redraw=()=>{$('ceL').innerHTML=cur.map((c,i)=>`<div class="cerow"><i style="background:${PB_CATCOL[i%PB_CATCOL.length]}"></i><input value="${esc(c)}" data-ce="${i}"><button class="btn ghost sm" data-cu="${i}" ${i?'':'disabled'}>↑</button><button class="btn ghost sm" data-cx="${i}">✕</button></div>`).join('');draw()};
+    draw();$('ceAdd').onclick=()=>{collect();const v=$('ceNew').value.trim();if(v&&!cur.includes(v))cur.push(v);redraw()};
+    $('ceSave').onclick=()=>{collect();const C=Object.assign({O:[],D:[]},pbDoc(k).cats||{});C[s]=cur;const keep=new Set(cur);
+      const plays=(pbDoc(k).plays||[]).map(p=>(p.side==='D')===(s==='D')?Object.assign({},p,{cats:(p.cats||[]).map(c=>ren[c]||c).filter(c=>keep.has(c))}):p);
+      pbPut(k,{cats:C,plays},1);pbModalClose();renderAll()}})}
+function pbModal(title,body,wire){let m=$('pbModal');if(!m){m=document.createElement('div');m.id='pbModal';document.body.appendChild(m)}
+  m.innerHTML=`<div class="pbmd" role="dialog" aria-label="${esc(title)}"><div class="pbmh"><button class="pbi" id="pbmX" aria-label="Close">✕</button><b>${esc(title)}</b><span id="pbmR"></span></div><div class="pbmb">${body}</div></div>`;
+  m.style.display='flex';$('pbmX').onclick=pbModalClose;m.onclick=e=>{if(e.target===m)pbModalClose()};if(wire)wire()}
+function pbModalClose(){const m=$('pbModal');if(m)m.style.display='none'}
+function pbExport(k){const d=pbDoc(k);const blob=new Blob([JSON.stringify({format:'hub-playbook',v:1,team:k,exported:new Date().toISOString(),cats:d.cats||{},plays:d.plays||[]},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${TEAMS[k].short}-${TEAMS[k].grade.replace('/','-')}-playbook.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+// Import a play file: plays with the same number and name (or the same name) are updated, the rest are added.
+async function pbImport(k,file){if(!file)return;let J;try{J=JSON.parse(await file.text())}catch(e){toast('That file isn’t a play file.');return}
+  if(J.team&&J.team!==k&&TEAMS[J.team]&&!confirm(`This file is for ${TEAMS[J.team].short} ${TEAMS[J.team].grade}. Import it into ${TEAMS[k].short} ${TEAMS[k].grade} anyway?`))return;
+  const inc=(J.plays||[]).filter(p=>p&&p.name);if(!inc.length){toast('No plays in that file.');return}
+  const cur=(pbDoc(k).plays||[]).slice();const nk=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();let upd=0,add=0;
+  inc.forEach(p=>{const side=p.side||'O';const same=cur.map((x,j)=>j).filter(j=>cur[j].side===side&&nk(cur[j].name)===nk(p.name));const i=same.length?(same.find(j=>String(cur[j].num)===String(p.num))??same[0]):-1;
+    const clean={num:p.num??'',name:p.name,side,cats:p.cats||[],tag:p.tag||'',desc:p.desc||'',reads:p.reads||'',dg:p.dg||pbNewDg(k,side)};
+    if(i>=0){const x=cur[i];cur[i]=Object.assign({},x,clean,{id:x.id,cats:[...new Set((x.cats||[]).concat(clean.cats))],desc:clean.desc||x.desc,reads:clean.reads||x.reads,tag:clean.tag||x.tag});upd++}
+    else{cur.push(Object.assign({id:rid()},clean));add++}});
+  const C=Object.assign({O:[],D:[]},pbDoc(k).cats||{});['O','D'].forEach(s=>{((J.cats||{})[s]||[]).forEach(c=>{if(!C[s].includes(c))C[s].push(c)})});
+  await pbPut(k,{plays:cur,cats:C},1);toast(`Imported: ${add} new, ${upd} updated.`);renderAll()}
+
+/* ---------- print (Playmaker X styles) ---------- */
+const PB_PRINT=[['wb','Wristband diagrams'],['wbl','Wristband list'],['cs','Call sheet diagrams'],['csl','Call sheet list'],['book1','Playbook: 1 play a page'],['book1n','Playbook: notes below'],['book1s','Playbook: notes on the side'],['book2','Playbook: 2 a page'],['scout','Scout cards'],['tree','Route tree']];
+function pbPrintDlg(k){const s=PB.side==='D'?'D':PB.side;const cats=s==='X'?[]:pbCats(k,s);const O=Object.assign({style:'wb',cat:PB.cat||'',cols:2,w:4,h:2,labels:'both',numbering:'cont',grid:'3x6',icon:'m',lw:'m',names:0,cover:1,copies:1},LS.get('pb.print',{}));
+  const seg=(key,opts)=>`<div class="pbo" data-k="${key}">${opts.map(([v,l])=>`<button data-v="${v}" class="${String(O[key])===String(v)?'on':''}">${l}</button>`).join('')}</div>`;
+  const body=()=>`<div class="pbpr"><div class="pbpl"><button data-pc="" class="${!O.cat?'on':''}">All ${s==='D'?'defensive':s==='X'?'line check':'offensive'} plays<b>${pbPlays(k).filter(p=>p.side===s).length}</b></button>${cats.map(c=>`<button data-pc="${esc(c)}" class="${O.cat===c?'on':''}">${esc(c)}<b>${pbPlays(k).filter(p=>p.side===s&&(p.cats||[]).includes(c)).length}</b></button>`).join('')}</div>
+     <div class="pbps">${PB_PRINT.map(([v,l])=>`<button data-st="${v}" class="${O.style===v?'on':''}">${l}</button>`).join('')}</div>
+     <div class="pbpo">${O.style==='wb'||O.style==='wbl'?`<h4>Columns</h4>${seg('cols',[[1,'1'],[2,'2'],[3,'3']])}<h4>Width (inches)</h4>${seg('w',[[3,'3'],[3.5,'3.5'],[4,'4'],[4.5,'4.5'],[5,'5']])}<h4>Height (inches)</h4>${seg('h',[[2,'2'],[2.25,'2.25'],[2.5,'2.5'],[2.75,'2.75'],[3,'3'],[3.5,'3.5']])}<h4>Copies</h4>${seg('copies',[[1,'1'],[2,'2'],[3,'3'],[4,'4']])}`:''}
+       ${O.style==='cs'?`<h4>Grid</h4>${seg('grid',[['4x6','24 · 4×6'],['3x6','18 · 3×6'],['4x4','16 · 4×4'],['3x4','12 · 3×4'],['2x3','6 · 2×3']])}<h4>Position icon size</h4>${seg('icon',[['s','Small'],['m','Medium'],['l','Large']])}<h4>Route line weight</h4>${seg('lw',[['s','Thin'],['m','Medium'],['l','Thick']])}`:''}
+       ${O.style.startsWith('book')?`<h4>Cover page</h4>${seg('cover',[[1,'Yes'],[0,'No']])}`:''}
+       ${O.style!=='tree'?`<h4>Play labels</h4>${seg('labels',[['both','Name & number'],['name','Name'],['num','Number']])}<h4>Numbering</h4>${seg('numbering',[['cont','Continuous'],['sect','By section'],['custom','Play numbers']])}`:''}
+       ${['book1','book1n','book1s','book2','scout','cs','wb'].includes(O.style)?`<h4>Player names</h4>${seg('names',[[0,'Hide'],[1,'Show']])}`:''}</div></div>`;
+  pbModal('PRINT',`<div id="pbPrB">${body()}</div>`,()=>{$('pbmR').innerHTML='<button class="btn sm" id="pbGo">🖨 Print</button>';
+    const wire=()=>{document.querySelectorAll('#pbPrB [data-pc]').forEach(b=>b.onclick=()=>{O.cat=b.dataset.pc;re()});document.querySelectorAll('#pbPrB [data-st]').forEach(b=>b.onclick=()=>{O.style=b.dataset.st;re()});
+      document.querySelectorAll('#pbPrB .pbo').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;O[g.dataset.k]=isNaN(+v)?v:+v;re()}))};
+    const re=()=>{$('pbPrB').innerHTML=body();wire()};wire();
+    $('pbGo').onclick=()=>{LS.set('pb.print',O);const ids=pbPlays(k).filter(p=>p.side===s&&(!O.cat||(p.cats||[]).includes(O.cat))).map(p=>p.id);pbPrintRun(k,Object.assign({},O,{ids,side:s}))}})}
+function pbPrintRun(k,O){const t=TEAMS[k];const A=pbPlays(k);const L=(O.ids||[]).map(id=>A.find(p=>p.id===id)).filter(Boolean);if(!L.length&&O.style!=='tree'){toast('No plays to print.');return}
+  const side=L[0]?pbDrawSide(L[0]):'O',cats=pbCats(k,side==='D'?'D':'O');const names=O.names?pbDoc(k).names:null;
+  // numbering: continuous 1..n in list order, by section (restart per first category), or the plays' own numbers
+  const secOf=p=>(p.cats||[]).find(c=>cats.includes(c))||'';const cnt={};
+  const nums=L.map((p,i)=>O.numbering==='custom'?(p.num??''):O.numbering==='sect'?(cnt[secOf(p)]=(cnt[secOf(p)]||0)+1):i+1);
+  const lab=(p,i)=>O.labels==='name'?esc(p.name):O.labels==='num'?esc(nums[i]):`<b>${esc(nums[i])}</b> ${esc(p.name)}`;
+  const col=p=>{const c=secOf(p);return c?PB_CATCOL[cats.indexOf(c)%PB_CATCOL.length]:'#111'};
+  const icon={s:.8,m:1,l:1.25}[O.icon||'m'],lw={s:.7,m:1,l:1.45}[O.lw||'m'];
+  const dia=(p,o)=>pmxSvg(pmxUp(p.dg,pbDrawSide(p)),Object.assign({side:pbDrawSide(p),names,icon,lw},o||{}));
+  const font=`<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">`;
+  const css=`body{font-family:'Barlow Condensed',Arial,sans-serif}.fld{display:block;width:100%;height:auto}.hd{display:flex;align-items:center;gap:10px;border-bottom:4px solid ${t.c1};margin-bottom:8px}.hd img{height:38px}.hd h1{font-size:22px;margin:0;text-transform:uppercase}
+    .cut{border:1px dashed #999;break-inside:avoid;page-break-inside:avoid}.lbl{font-weight:800;text-transform:uppercase;font-size:11px;line-height:1.1;padding:2px 4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pg{break-after:page;page-break-after:always}.pg:last-child{break-after:auto}`;
+  const head=`<div class="hd"><img src="${new URL('../'+t.path+'/logo.png',location.href).href}" alt=""><h1>${esc(t.name)} ${esc(t.grade)}${O.cat?' · '+esc(O.cat):''}</h1></div>`;
+  let body='',extra='';
+  if(O.style==='wb'){const W=O.w||4,Hh=O.h||2,C=O.cols||2;const cw=W/C;const ch=cw*.42+.1;const R=Math.max(1,Math.floor(Hh/ch));const per=C*R;
+    extra=`.wbs{display:flex;flex-wrap:wrap;gap:.12in}.wb{width:${W}in;height:${Hh}in;display:grid;grid-template-columns:repeat(${C},1fr);grid-auto-rows:${(Hh/R).toFixed(3)}in;overflow:hidden}.wb>div{border:.5px solid #bbb;display:flex;flex-direction:column;overflow:hidden}.wb .lbl{font-size:${Math.max(7,Math.round(cw*3.2))}px}.wb svg{flex:1;min-height:0}`;
+    let cards='';for(let c=0;c<(O.copies||1);c++)for(let i=0;i<L.length;i+=per)cards+=`<div class="wb cut">${L.slice(i,i+per).map((p,j)=>`<div><div class="lbl" style="background:${col(p)}">${lab(p,i+j)}</div>${dia(p,{crop:true})}</div>`).join('')}</div>`;
+    body=`<div class="wbs">${cards}</div><p style="font-size:10px;color:#666">Cut on the dashed lines. ${per} plays per card (${W}" × ${Hh}").</p>`}
+  else if(O.style==='wbl'){const W=O.w||4,Hh=O.h||2,C=O.cols||2;const rows=Math.max(3,Math.floor(Hh/.19));const per=rows*C;
+    extra=`.wbs{display:flex;flex-wrap:wrap;gap:.12in}.wb{width:${W}in;height:${Hh}in;display:grid;grid-template-columns:repeat(${C},1fr);grid-auto-flow:column;grid-template-rows:repeat(${rows},1fr);font-size:11px}.wb div{display:flex;align-items:center;gap:4px;border-bottom:.5px solid #ccc;padding:0 3px;overflow:hidden;white-space:nowrap}.wb b{display:inline-block;min-width:18px;text-align:center;color:#fff;border-radius:2px;padding:0 2px}`;
+    let cards='';for(let c=0;c<(O.copies||1);c++)for(let i=0;i<L.length;i+=per)cards+=`<div class="wb cut">${L.slice(i,i+per).map((p,j)=>`<div><b style="background:${col(p)}">${esc(nums[i+j])}</b>${esc(O.labels==='num'?'':p.name)}</div>`).join('')}</div>`;body=`<div class="wbs">${cards}</div>`}
+  else if(O.style==='cs'){const [c,r]=(O.grid||'3x6').split('x').map(Number);const per=c*r;
+    extra=`.cs{display:grid;grid-template-columns:repeat(${c},1fr);gap:4px}.cs>div{border:1px solid #999;break-inside:avoid}.cs .lbl{font-size:${c>=4?10:12}px}`;
+    for(let i=0;i<L.length;i+=per)body+=`<div class="pg">${head}<div class="cs">${L.slice(i,i+per).map((p,j)=>`<div><div class="lbl" style="background:${col(p)}">${lab(p,i+j)}</div>${dia(p,{crop:true})}</div>`).join('')}</div></div>`}
+  else if(O.style==='csl'){extra=`.csl{columns:3;column-gap:.25in;font-size:12px}.csl div{display:flex;gap:6px;border-bottom:1px solid #ddd;padding:2px 0;break-inside:avoid}.csl b{min-width:22px;text-align:center;color:#fff;border-radius:3px}.csl h3{margin:6px 0 2px;break-after:avoid;font-size:13px}`;
+    let last=null;body=head+`<div class="csl">${L.map((p,i)=>{const s=secOf(p);const h=s!==last?`<h3 style="color:${col(p)}">${esc(s||'Other')}</h3>`:'';last=s;return h+`<div><b style="background:${col(p)}">${esc(nums[i])}</b><span>${esc(p.name)}${p.tag?` <small style="color:#666">· ${esc(p.tag)}</small>`:''}</span></div>`}).join('')}</div>`}
+  else if(O.style.startsWith('book')||O.style==='scout'){
+    extra=`.bk h2{margin:4px 0;font-size:24px;text-transform:uppercase;display:flex;gap:8px;align-items:center}.bk h2 b{background:#111;color:#fff;padding:0 8px;border-radius:4px}.bk .tg{font-weight:800;color:#8B6F1E;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
+      .bk .nt{font-family:Arial;font-size:14px;line-height:1.4;margin-top:6px}.side{display:grid;grid-template-columns:1.6fr 1fr;gap:16px;align-items:start}.two{display:grid;gap:12px}.two.lr{grid-template-columns:1fr 1fr}.cover{display:flex;flex-direction:column;align-items:center;justify-content:center;height:9.5in;text-align:center}.cover img{height:2.4in}.cover h1{font-size:44px;margin:.2in 0 0;text-transform:uppercase}`;
+    const one=(p,i,wNotes)=>`<div class="bk"><h2>${O.labels!=='name'?`<b>${esc(nums[i])}</b>`:''}${O.labels!=='num'?esc(p.name):''}</h2>${O.style!=='scout'&&p.tag?`<div class="tg">${esc(p.tag)}</div>`:''}
+      ${wNotes==='side'?`<div class="side">${dia(p)}<div class="nt">${esc(p.desc||'')}${p.reads?`<p><b>Coaching points:</b> ${esc(p.reads)}</p>`:''}</div></div>`:dia(p)}
+      ${wNotes==='below'?`<div class="nt">${esc(p.desc||'')}${p.reads?`<p><b>Coaching points:</b> ${esc(p.reads)}</p>`:''}<div style="border-bottom:1px solid #ccc;height:28px"></div><div style="border-bottom:1px solid #ccc;height:28px"></div></div>`:''}</div>`;
+    if(O.cover&&O.style.startsWith('book'))body+=`<div class="pg cover"><img src="${new URL('../'+t.path+'/logo.png',location.href).href}" alt=""><h1>${esc(t.name)}</h1><h2>${esc(t.grade)} · ${esc(O.cat||({D:'Defense',X:'Line checks'}[side]||'Offense'))} · ${new Date().getFullYear()}</h2></div>`;
+    if(O.style==='book2')for(let i=0;i<L.length;i+=2)body+=`<div class="pg two">${L.slice(i,i+2).map((p,j)=>one(p,i+j,'')).join('')}</div>`;
+    else body+=L.map((p,i)=>`<div class="pg">${one(p,i,O.style==='book1n'?'below':O.style==='book1s'?'side':'')}</div>`).join('')}
+  else if(O.style==='tree'){extra=`.tr{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.tr div{border:1px solid #ccc}.tr h3{margin:2px 4px;font-size:15px}`;
+    body=head+`<div class="tr">${PMX_TREE.map((x,i)=>{const dg={v:2,pl:{X:[60,117]},rt:[{pos:'X',end:'arrow',segs:pmxTree([60,117],i)}]};return `<div><h3>${i} · ${x[0].toUpperCase()}</h3>${pmxSvg(dg,{side:'O',crop:true})}</div>`}).join('')}</div><p style="font-family:Arial;font-size:12px">Numbers are the same from either side: the break goes toward the ball (inside) or the sideline (outside) depending on where the player lines up.</p>`}
+  printPage(`${t.short} ${t.grade} ${PB_PRINT.find(x=>x[0]===O.style)[1]}`,css+extra,body+font)}
