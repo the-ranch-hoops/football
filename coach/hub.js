@@ -10,6 +10,14 @@
 const $=id=>document.getElementById(id);
 const TEAMS=P2P_TEAMS;
 const SITE_BASE=new URL('../',location.href).href;
+// The league's coach documents (P2P "For Coaches" page).
+const P2P_DOCS=[['For Coaches page (game times, timeline, sub rules)','https://www.pylon2pylon.com/page/show/7082396-for-coaches'],
+  ['P2P Flag Football Rules & Policies','https://cdn2.sportngin.com/attachments/document/46ac-3547847/Pylon2Pylon_Flag_Football_Rules___Policies.pdf'],
+  ['P2P Substitution Rules','https://cdn4.sportngin.com/attachments/document/cc58-2932478/P2P_Substitution_Rules.pdf'],
+  ['P2P Line Up Card (blank, printable)','https://cdn3.sportngin.com/attachments/document/b9fa-2782389/P2PLineUpCard.pdf'],
+  ['P2P Line Up Card (example)','https://cdn3.sportngin.com/attachments/document/fb26-2782392/P2P_Line_Up_Card_-_Example.pdf'],
+  ['Code of Conduct & Disciplinary Schedule','https://cdn2.sportngin.com/attachments/document/0ad0-3619680/P2P_Code_of_Conduct___Disciplinary_Schedule.pdf'],
+  ['Coaches Code of Conduct','https://cdn4.sportngin.com/attachments/document/e2ae-2765952/Mandatory_Coaches_Code_of_Conduct.pdf']];
 const LS={get(k,d){try{const v=localStorage.getItem('fbh.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fbh.'+k,JSON.stringify(v))}catch(e){}}};
 const DOWN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function pd(s){const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)}
@@ -300,7 +308,8 @@ function renderCoaches(){const ps=FB.pushState();
    <div class="panel"><h2>Alerts on this device</h2><p class="small">Get a phone alert when a family asks to join or messages the coaches, for every team you coach.</p>
     ${ps==='unsupported'?'<p class="small">This browser can’t show alerts. On iPhone, add the Hub to your Home Screen first.</p>':ps==='denied'?'<p class="small">Alerts are blocked for this site in your phone’s settings.</p>':`<button class="btn sm" id="cPush">🔔 ${LS.get('push',0)?'Alerts are on. Refresh them':'Turn on alerts'}</button>`}<span class="small" id="cPM"></span>
     <h3 class="pbg">Signed in</h3><p class="small">${esc(myName())} · ${esc(H.email)}</p><button class="btn ghost sm" id="cOut">Sign out</button>
-    <p class="small" style="margin-top:14px">Basketball lives in its own Hub: <a href="../../coach/">MVYB Coaches’ Hub</a>.</p></div></div>`;
+    <p class="small" style="margin-top:14px">Basketball lives in its own Hub: <a href="../../coach/">MVYB Coaches’ Hub</a>.</p></div>
+   <div class="panel"><h2>League resources <span class="r">pylon2pylon.com</span></h2><ul class="small" style="line-height:1.9;padding-left:18px;margin:0">${P2P_DOCS.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></div></div>`;
   document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sa,e=$('se_'+k).value.trim().toLowerCase(),n=$('sn_'+k).value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return alert('Type their email.');
     const s=H.staff[k]||{};const emails=[...new Set((s.emails||[]).concat(e))];const names=Object.assign({},s.names||{},n?{[e]:n}:{});
     try{await FB.fs.doc('fbstaff/'+k).set({emails,names,at:Date.now(),by:H.me});toast('Added')}catch(x){alert('Didn’t save ('+(x.code||x.message)+'). The football rules may not be published yet.')}});

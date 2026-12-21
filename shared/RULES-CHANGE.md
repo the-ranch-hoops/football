@@ -19,13 +19,31 @@ set of Firestore rules. Football needs a few additions. Nothing in this repo pub
 The exact diff against the basketball repo's `firestore.rules` is in `firestore.rules.diff`.
 The full file, ready to paste, is `firestore.rules`.
 
-**To publish**
+**To publish (about 5 minutes, all in a web browser)**
 
-1. Firebase console → project **mvyb-hoops** → Firestore Database → **Rules**.
-2. Replace everything with the contents of `shared/firestore.rules` and click **Publish**.
-3. Put the same file into the basketball repo as `firestore.rules` and push it. The basketball deploy workflow
-   publishes that file whenever it runs, so if it still has the old rules, the next basketball deploy would
-   undo step 2 and lock the football Hub out again.
+The basketball repo's deploy job publishes `firestore.rules` every time that file changes on its `main` branch.
+So publishing is one paste on GitHub, and the basketball repo and Firebase stay in step.
+
+1. Open the new rules: https://github.com/the-ranch-hoops/football/blob/main/shared/firestore.rules
+   (until this branch is merged, switch the branch menu to `claude/admiring-davinci-986zb6`).
+   Click the **Copy raw file** button (two overlapping squares, top right of the file).
+2. Open the basketball rules: https://github.com/the-ranch-hoops/the-ranch-hoops.github.io/blob/main/firestore.rules
+   and click the **pencil** (Edit this file).
+3. Select everything in the editor (Ctrl+A, or Cmd+A on a Mac), paste (Ctrl+V / Cmd+V).
+   The file should now start with `// MVYB Hoops + P2P flag football`.
+4. Click **Commit changes…**, keep "Commit directly to the main branch", message "Add football rules", **Commit changes**.
+5. Click the **Actions** tab of the basketball repo. "Deploy" starts within a few seconds; wait for the green check
+   (about 2–3 minutes). That run publishes the rules to Firebase.
+6. Check it took: Firebase console (https://console.firebase.google.com) → **mvyb-hoops** → **Firestore Database** →
+   **Rules** tab. The top line should read `// MVYB Hoops + P2P flag football`, with a publish time of a minute ago.
+7. Open https://the-ranch-hoops.github.io/football/coach/ and sign in: the yellow "locked" note is gone.
+
+If step 5 turns red (or the basketball repo has no deploy key), publish by hand: in step 6's **Rules** tab, select all,
+paste the same file, click **Publish**. Keep the step 4 commit either way, or the next basketball deploy would put the
+old rules back.
+
+To undo: edit the basketball `firestore.rules` back to its previous version (the file's **History** → the commit
+before "Add football rules" → copy it) and commit; the deploy job republishes the old rules.
 
 Until this is published, the football Hub shows a yellow "Coach-only football data is locked" note and
 can't load or save rosters, schedules or game-day sheets.

@@ -205,15 +205,7 @@ function downloadIcs(list,name){const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID
 /* ---------------- news ---------------- */
 /* Season guide. Each item has a default; the Hub can rewrite any item for one team (feed.guide[key], "" hides it)
    and add its own items (feed.guideExtra). Only facts we know for sure live in the defaults. */
-const GUIDE=[
- ['games','🏈','Game nights',()=>`Games are on Fridays at ${TM.venue}. Each game on the Schedule shows when it starts, the field number and the arrive-by time.`],
- ['homeaway','🏁','Home or away',()=>'The team on the top line of the league bracket is the home team. The Schedule marks every game Home or Away.'],
- ['fmt','⏱️','Game format',()=>'Six players a side, four quarters.'],
- ['time','🔄','Playing time',()=>'Everyone plays the 1st quarter. After that, each player sits one full quarter, so playing time stays even across the team. If your player will be late or miss a game, tap Can’t go on the Schedule so the coaches can plan the lineup.'],
- ['ball','',"Ball",()=>''],
- ['bring','🎒','What to bring',()=>'A full water bottle, cleats or athletic shoes, and the team jersey.'],
- ['practice','📋','Practices',()=>'Practice times and places are on the Schedule and Team tabs. Changes and cancellations show up there right away, with an alert if you’ve turned alerts on.'],
- ['stands','📣','On the sideline',()=>'Cheer for every kid on both teams, and let the referees and coaches run the game.']];
+const GUIDE=P2P_GUIDE.map(([k,ic,t,f])=>[k,ic,t,()=>f(TM)]);
 function gtext(key){const o=(st.feed&&st.feed.guide)||{};if(Object.prototype.hasOwnProperty.call(o,key))return String(o[key]||'');const g=GUIDE.find(x=>x[0]===key);return g?g[3]():''}
 function guideHtml(){const offs=offList().filter(o=>o.to>=ymd(new Date()));const ev=events().filter(e=>e.type==='game');
   const first=ev[0],last=ev[ev.length-1];const extra=((st.feed||{}).guideExtra||[]).filter(x=>x&&(x.t||x.b));

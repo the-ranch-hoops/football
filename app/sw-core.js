@@ -4,7 +4,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js
 importScripts('../app/firebase-config.js');
 try{if(self.FB_CONFIG&&self.FB_CONFIG.apiKey){firebase.initializeApp(self.FB_CONFIG);const m=firebase.messaging();
   m.onBackgroundMessage(p=>{if(p.notification)return;const d=p.data||{};if(!d.title)return;self.registration.showNotification(d.title,{body:d.body||'',icon:'icon-192.png',badge:'icon-192.png',data:{link:d.link||self.registration.scope},tag:d.tag||undefined})})}}catch(e){}
-const CACHE='p2p-flag-v1';
+const CACHE='p2p-flag-v2';
 // Each alert adds 1 to the home-screen icon number; opening the app resets it to the true count.
 self.addEventListener('push',e=>e.waitUntil((async()=>{try{const c=await caches.open('mvyb-badge'),key=new URL('badge-n',self.registration.scope).href;
   const r=await c.match(key);const n=(r?+(await r.text())||0:0)+1;await c.put(key,new Response(String(n)));if(self.navigator.setAppBadge)await self.navigator.setAppBadge(n)}catch(x){}})()));

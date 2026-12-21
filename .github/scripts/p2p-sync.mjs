@@ -68,7 +68,8 @@ function parseStandings(html) {
       let full = txt((tr.match(/title='([^']*)'/) || [])[1] || '');
       if (a && !full.startsWith(txt(a[2]))) full = '';
       // cells: name, short, W, L, T, Pct, PF, PA, PD, GB, GP, record
-      teams.push({ team: a ? txt(a[2]) : c[0], full, page: a ? a[1] : '', ti: id[1],
+      const logo = (tr.match(/background-image:url\(([^)]+_small\.[a-z]+)\)/i) || [])[1] || '';
+      teams.push({ team: a ? txt(a[2]) : c[0], full, logo, page: a ? a[1] : '', ti: id[1],
         w: +c[2] || 0, l: +c[3] || 0, t: +c[4] || 0, pf: +c[6] || 0, pa: +c[7] || 0, gp: +c[10] || 0 });
     }
     divs.push({ div: name, teams });
@@ -168,7 +169,7 @@ async function syncSeason(s) {
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time) || a.field.localeCompare(b.field, undefined, { numeric: true }));
     docs.push({ id: slug(`${s.season}_${s.site}_${d.div}`).replace(/-/g, '_'), season: s.season, site: s.site, div: d.div,
       url: `${BASE}/standings/show/${s.page}?subseason=${sub}`,
-      standings: d.teams.map(({ team, full, w, l, t, pf, pa, gp }) => ({ team, full, w, l, t, pf, pa, gp })),
+      standings: d.teams.map(({ team, full, logo, w, l, t, pf, pa, gp }) => ({ team, full, logo, w, l, t, pf, pa, gp })),
       games: G, rosters, coaches, syncedAt: Date.now() });
     console.log(`${s.season} ${s.site} ${d.div}: ${d.teams.length} teams, ${G.length} games, ${Object.values(rosters).reduce((a, r) => a + r.length, 0)} players`);
   }

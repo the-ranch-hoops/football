@@ -32,7 +32,7 @@ async function prepFile(f){
   throw new Error('only photos and PDFs')}
 
 // Season guide items, same keys and defaults as app/team.js (the team app). "" hides an item.
-const GUIDE_KEYS=[['games','Game nights'],['homeaway','Home or away'],['fmt','Game format'],['time','Playing time'],['ball','Ball'],['bring','What to bring'],['practice','Practices'],['stands','On the sideline']];
+const GUIDE_KEYS=P2P_GUIDE.map(([k,,t])=>[k,t]);
 
 RENDER.parents=function(){const k=H.k,t=T(),url=SITE_BASE+t.path+'/';const M=H.members[k]||[],pend=M.filter(m=>m.status==='pending'),ok=M.filter(m=>m.status==='ok');const ti=H.tinfo[k]||{};
   if(!PDRAFT.teams||!PDRAFT.teams.every(x=>H.teams.includes(x)))PDRAFT.teams=[k];
@@ -93,7 +93,7 @@ RENDER.parents=function(){const k=H.k,t=T(),url=SITE_BASE+t.path+'/';const M=H.m
    </div>
    <div class="panel"><h2>Season guide <span class="r">top of parents’ News tab</span></h2>
      <p class="small">Each line has a default. Rewrite any of them for ${esc(t.short)} ${esc(t.grade)}, or clear one to hide it. “Key dates” fills itself in from the schedule.</p>
-     ${GUIDE_KEYS.map(([g,l])=>{const has=Object.prototype.hasOwnProperty.call(ti.guide||{},g);return `<div class="f" style="margin-top:8px"><label for="gd_${g}">${esc(l)}${has?' <span class="small">(edited · <button class="lk" data-gdr="${g}">use default</button>)</span>':''}</label><textarea id="gd_${g}" rows="2" placeholder="${g==='ball'?'Hidden. Add the ball size if the league tells you.':'Hidden for this team.'}">${esc(has?ti.guide[g]:guideDefault(g))}</textarea></div>`}).join('')}
+     ${GUIDE_KEYS.map(([g,l])=>{const has=Object.prototype.hasOwnProperty.call(ti.guide||{},g);return `<div class="f" style="margin-top:8px"><label for="gd_${g}">${esc(l)}${has?' <span class="small">(edited · <button class="lk" data-gdr="${g}">use default</button>)</span>':''}</label><textarea id="gd_${g}" rows="2" placeholder="Hidden for this team.">${esc(has?ti.guide[g]:guideDefault(g))}</textarea></div>`}).join('')}
      <h3 class="pbg">Extra items</h3><p class="small">One per line: <code>Title: text</code></p>
      <textarea id="gdX" rows="3" placeholder="Flags: wear the flag belt over the jersey, never tucked in.">${esc((ti.guideExtra||[]).map(x=>(x.t?x.t+': ':'')+(x.b||'')).join('\n'))}</textarea>
      <div class="btnrow"><button class="btn sm" id="gdSave">Save season guide</button><span class="small" id="gdM"></span></div>
@@ -146,8 +146,4 @@ RENDER.parents=function(){const k=H.k,t=T(),url=SITE_BASE+t.path+'/';const M=H.m
     const extra=$('gdX').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^([^:]{1,40}):\s*(.+)$/);return m?{t:m[1].trim(),b:m[2].trim()}:{t:'',b:l}});
     await saveTeam(k,{guide:g,guideExtra:extra});$('gdM').textContent=' Saved. Parents see it now.'}}
 // The team app's defaults, so the Hub can show them and only store real edits.
-function guideDefault(g){const t=T();return ({games:`Games are on Fridays at ${P2P_VENUE}. Each game on the Schedule shows when it starts, the field number and the arrive-by time.`,
-  homeaway:'The team on the top line of the league bracket is the home team. The Schedule marks every game Home or Away.',fmt:'Six players a side, four quarters.',
-  time:'Everyone plays the 1st quarter. After that, each player sits one full quarter, so playing time stays even across the team. If your player will be late or miss a game, tap Can’t go on the Schedule so the coaches can plan the lineup.',
-  ball:'',bring:'A full water bottle, cleats or athletic shoes, and the team jersey.',practice:'Practice times and places are on the Schedule and Team tabs. Changes and cancellations show up there right away, with an alert if you’ve turned alerts on.',
-  stands:'Cheer for every kid on both teams, and let the referees and coaches run the game.'})[g]||''}
+function guideDefault(g){const x=P2P_GUIDE.find(y=>y[0]===g);return x?x[3](T()):''}
