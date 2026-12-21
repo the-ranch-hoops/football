@@ -17,7 +17,10 @@ const P2P_DOCS=[['For Coaches page (game times, timeline, sub rules)','https://w
   ['P2P Line Up Card (blank, printable)','https://cdn3.sportngin.com/attachments/document/b9fa-2782389/P2PLineUpCard.pdf'],
   ['P2P Line Up Card (example)','https://cdn3.sportngin.com/attachments/document/fb26-2782392/P2P_Line_Up_Card_-_Example.pdf'],
   ['Code of Conduct & Disciplinary Schedule','https://cdn2.sportngin.com/attachments/document/0ad0-3619680/P2P_Code_of_Conduct___Disciplinary_Schedule.pdf'],
-  ['Coaches Code of Conduct','https://cdn4.sportngin.com/attachments/document/e2ae-2765952/Mandatory_Coaches_Code_of_Conduct.pdf']];
+  ['Coaches Code of Conduct','https://cdn4.sportngin.com/attachments/document/e2ae-2765952/Mandatory_Coaches_Code_of_Conduct.pdf'],
+  ['Video: Game basics','https://youtube.com/watch?v=deBALxJPDOk'],['Video: Sub rules','https://youtube.com/watch?v=srollv598_Y'],
+  ['Video: Practice plan','https://youtube.com/watch?v=5EH6CYB_QEQ'],['Video: P2P defensive playbook','https://youtube.com/watch?v=toj93EiF318'],
+  ['Video: P2P offensive playbook','https://youtube.com/watch?v=ZHHqk1Rv6vY']];
 const LS={get(k,d){try{const v=localStorage.getItem('fbh.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fbh.'+k,JSON.stringify(v))}catch(e){}}};
 const DOWN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 function pd(s){const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)}
@@ -36,7 +39,7 @@ function sure(b){if(b.dataset.sure==='1')return true;b.dataset.sure='1';b.datase
 const H={user:null,me:'',email:'',admin:false,teams:[],k:LS.get('cur',null),view:LS.get('view','game'),
   staff:{},tinfo:{},roster:{},sched:{},rules:{},members:{},posts:{},rsvp:{},loaded:{},denied:false,sw:null};
 const T=()=>TEAMS[H.k];
-const VIEWS=[['game','Game day'],['parents','Parents'],['sched','Schedule'],['roster','Roster'],['season','Season'],['chat','Chat'],['coaches','Coaches']];
+const VIEWS=[['game','Game day'],['practice','Practice'],['playbook','Playbook'],['parents','Parents'],['sched','Schedule'],['roster','Roster'],['season','Season'],['chat','Chat'],['coaches','Coaches']];
 function myName(){const n=((H.staff[H.k]||{}).names||{})[H.email]||(H.user&&H.user.displayName)||'';return n||H.email.split('@')[0]||'Coach'}
 function coachWho(){return 'Coach '+first(myName())}
 // Is the signed-in coach on team k? Listed in fbstaff/<k>, or Niko/Adam with their first name in the team's coach line.

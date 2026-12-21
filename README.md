@@ -18,7 +18,9 @@ Team names are placeholders until the spring teams are assigned in January: chan
 - `app/` shared parent-app code (`team.js`, `teams.js` for names/colors/coaches, `fb.js`, `chat.js`, `sw-core.js`).
 - `bears/`, `buffs34/`, `buffs56/` each team's page, manifest, icons and service worker.
 - `coach/` the Coaches' Hub: `hub.js` (sign-in, publishing, Schedule, Roster, Coaches, Chat), `parents.js`,
-  `gameday.js` (sit grid, positions, lineup card, game plan, parent card), `season.js` (league baseline).
+  `gameday.js` (sit grid, positions, lineup card, game plan, parent card), `practice.js` (practice planner,
+  work-on notes, drill library), `playbook.js` (numbered plays, defensive calls and line checks with drawable
+  field diagrams, call sheet and play cards), `season.js` (league baseline, Temecula by default).
 - `functions/` football Cloud Functions (codebase `football`, all names start with `fb`): phone alerts for posts,
   game-day reminders, chat, private messages, coach messages and join requests.
 - `shared/` the Firestore rules change football needs. See `shared/RULES-CHANGE.md`.

@@ -109,3 +109,18 @@ textarea.big{min-height:110px}
 /* season */
 .sv table{width:100%;border-collapse:collapse;font-size:14px}.sv th,.sv td{padding:5px 6px;border-top:1px solid var(--line);text-align:left}.sv th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 .sv tr.us td{font-weight:800;background:var(--soft)}
+/* practice */
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}.plist .gp{min-width:0}.gp.cx b{text-decoration:line-through;color:var(--mute)}
+.tl{display:flex;height:26px;border-radius:8px;overflow:hidden;margin:10px 0 4px}.tl div{color:#fff;font-size:10.5px;font-weight:700;padding:5px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tl .a{background:var(--c2,#333)}.tl .b{background:var(--turf,#2e6b3a)}
+.blk{display:grid;grid-template-columns:52px 1fr auto auto;gap:10px;align-items:start;border-top:1px solid var(--line);padding:10px 0}.blk .tm{font-weight:800;font-size:14px;padding-top:2px}
+.blk select,.blk input:not([type=number]){width:100%}
+.note{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding:8px 0}.note.done{opacity:.5}.note.done>div:first-child>div:first-child{text-decoration:line-through}
+.drl{border-top:1px solid var(--line);padding:6px 0}
+/* playbook */
+.pbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.pbc{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px;text-align:left;cursor:pointer}.pbc.on{border-color:var(--turf);box-shadow:0 0 0 2px var(--turf)}
+.pbc .nm{font-weight:800;margin-top:4px}.pbc .nm i{font-style:normal;color:var(--mute);font-weight:700;margin-right:4px}
+.fld{width:100%;height:auto;display:block;border-radius:8px;touch-action:none}
+.pbtools{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+@media(min-width:900px){#pbCol{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}

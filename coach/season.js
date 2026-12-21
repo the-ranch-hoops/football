@@ -3,7 +3,7 @@
    Filled by the league-sync job (.github/scripts/p2p-sync.mjs) into fbleague/<season>_<site>_<division>.
    Until the Spring 2027 rosters go live, Fall 2026 is the baseline. Coach-only: rosters of other teams' kids
    never go to the team apps or to this public repo. */
-const SV={docs:null,err:'',site:LS.get('sv.site','all'),div:LS.get('sv.div',''),season:LS.get('sv.season',''),open:null,on:false};
+const SV={docs:null,err:'',site:LS.get('sv.site','Temecula'),div:LS.get('sv.div',''),season:LS.get('sv.season',''),open:null,on:false};
 function svStart(){if(SV.on)return;SV.on=true;
   FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(H.view==='season')renderAll()},
     e=>{SV.docs=[];SV.err=e&&e.code==='permission-denied'?'rules':'error';if(H.view==='season')renderAll()})}
@@ -18,6 +18,8 @@ RENDER.season=function(){svStart();const D=SV.docs;
     <p class="small">The league-sync job pulls every Temecula and Murrieta division from the P2P site: standings, game results and rosters. Fall 2026 is the baseline until the Spring 2027 rosters go live in January.</p></div>`;return}
   const seasons=[...new Set(D.map(d=>d.season))].sort().reverse();if(!seasons.includes(SV.season))SV.season=seasons[0];
   const S=D.filter(d=>d.season===SV.season);const sites=[...new Set(S.map(d=>d.site))].sort();
+  // Our teams play in Temecula: show it first; fall back to both cities if a season has no Temecula data yet.
+  if(SV.site!=='all'&&!sites.includes(SV.site))SV.site=sites.includes('Temecula')?'Temecula':'all';
   const divs=[...new Set(S.filter(d=>SV.site==='all'||d.site===SV.site).map(d=>d.div))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
   if(!divs.includes(SV.div))SV.div=svDivFor(divs,T().grade)||divs[0];
   const L=S.filter(d=>(SV.site==='all'||d.site===SV.site)&&d.div===SV.div);
