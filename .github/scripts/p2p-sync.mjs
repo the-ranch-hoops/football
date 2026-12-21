@@ -185,6 +185,23 @@ if (!DRY) {
   else if (process.env.FIREBASE_SERVICE_ACCOUNT) admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
   else throw new Error('No Firebase key: set GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_ACCOUNT (or use --dry to only fetch)');
   const db = admin.firestore();
-  for (const d of all) { const { id, ...data } = d; await db.doc(`fbleague/${id}`).set(data); }
-  console.log(`stored ${all.length} division docs in fbleague`);
+  // Never lose a season: once the league archives a season its pages can come back empty, so keep what was saved.
+  let kept = 0;
+  for (const d of all) {
+    const { id, ...data } = d;
+    const ref = db.doc(`fbleague/${id}`);
+    const old = (await ref.get()).data();
+    if (old) {
+      if (!data.standings.length && (old.standings || []).length) { kept++; console.log(`kept saved ${id}: league page came back empty`); continue; }
+      for (const k of ['rosters', 'coaches']) {
+        for (const [team, v] of Object.entries(old[k] || {})) {
+          const now = data[k][team];
+          if ((!now || (Array.isArray(now) ? !now.length : !Object.keys(now).length)) && v && (Array.isArray(v) ? v.length : Object.keys(v).length)) { data[k][team] = v; kept++; }
+        }
+      }
+      if (!data.games.length && (old.games || []).length) { data.games = old.games; kept++; }
+    }
+    await ref.set(data);
+  }
+  console.log(`stored ${all.length} division docs in fbleague${kept ? ` (kept ${kept} saved pieces the league no longer shows)` : ''}`);
 }

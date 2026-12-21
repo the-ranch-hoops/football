@@ -5,7 +5,7 @@
    never go to the team apps or to this public repo. */
 const SV={docs:null,err:'',site:LS.get('sv.site','Temecula'),div:LS.get('sv.div',''),season:LS.get('sv.season',''),open:null,on:false};
 function svStart(){if(SV.on)return;SV.on=true;
-  FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(H.view==='season')renderAll()},
+  FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(H.view==='season')renderSoon()},
     e=>{SV.docs=[];SV.err=e&&e.code==='permission-denied'?'rules':'error';if(H.view==='season')renderAll()})}
 // '3/4' → the league's '3rd/4th Grade' (the coed division, not Girls).
 function svDivFor(divs,grade){const [x,y]=String(grade||'').split('/');const ord=n=>n+(['th','st','nd','rd'][+n]||'th');
@@ -33,13 +33,63 @@ RENDER.season=function(){svStart();const D=SV.docs;
       ${(d.standings||[]).length?`<table><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>PF</th><th>PA</th></tr></thead><tbody>${d.standings.map((r,i)=>`<tr data-svt="${esc(d.id)}|${esc(r.team)}" style="cursor:pointer"><td>${i+1}</td><td>${r.logo&&/^https:\/\/cdn\d\.sportngin\.com\//.test(r.logo)?`<img src="${esc(r.logo)}" alt="" loading="lazy" style="width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px">`:''}<u>${esc(r.team)}</u>${r.full&&r.full!==r.team?`<div class="small">${esc(r.full)}</div>`:''}</td><td>${svRec(r)}</td><td>${r.pf??''}</td><td>${r.pa??''}</td></tr>`).join('')}</tbody></table>`:'<p class="small">No standings posted.</p>'}
       ${SV.open&&SV.open.doc===d.id?svTeam(d,SV.open.team):''}</div>
      <div class="panel"><h2>Results <span class="r">${(d.games||[]).length} games</span></h2>
-      ${(d.games||[]).length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Top (home)</th><th></th><th>Bottom (away)</th><th></th><th>Field</th></tr></thead><tbody>${d.games.map(x=>`<tr><td>${x.date?fmtD(x.date):''}${x.time?' '+t12(x.time):''}</td><td>${esc(x.home)}</td><td>${x.hs??''}</td><td>${esc(x.away)}</td><td>${x.as??''}</td><td>${esc(x.field||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games posted.</p>'}</div></div>`).join('')||'<div class="panel">Nothing for this division.</div>'}`;
+      ${(d.games||[]).length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Top (home)</th><th></th><th>Bottom (away)</th><th></th><th>Field</th></tr></thead><tbody>${d.games.map(x=>`<tr><td>${x.date?fmtD(x.date):''}${x.time?' '+t12(x.time):''}</td><td>${esc(x.home)}</td><td>${x.hs??''}</td><td>${esc(x.away)}</td><td>${x.as??''}</td><td>${esc(x.field||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games posted.</p>'}</div></div>`).join('')||'<div class="panel">Nothing for this division.</div>'}${svPlayersPanel()}`;
   const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
+  svPlayersWire();
   on('[data-svs]',b=>{SV.season=b.dataset.svs;LS.set('sv.season',SV.season);renderAll()});
   on('[data-svl]',b=>{SV.site=b.dataset.svl;LS.set('sv.site',SV.site);renderAll()});
   on('[data-svd]',b=>{SV.div=b.dataset.svd;LS.set('sv.div',SV.div);SV.open=null;renderAll()});
   on('[data-svt]',b=>{const [doc,team]=b.dataset.svt.split('|');SV.open=SV.open&&SV.open.doc===doc&&SV.open.team===team?null:{doc,team};renderAll()})};
 function svTeam(d,team){const R=((d.rosters||{})[team]||[]);const G=(d.games||[]).filter(x=>x.home===team||x.away===team);
   return `<div class="edit"><b>${esc(team)}</b>${(d.coaches||{})[team]?` <span class="small">· ${esc(d.coaches[team])}</span>`:''}
-    <h3 class="pbg">Roster (${R.length})</h3>${R.length?`<div style="columns:2;font-size:14px">${R.map(n=>`<div>${esc(typeof n==='string'?n:((n.num?'#'+n.num+' ':'')+n.n))}</div>`).join('')}</div>`:'<p class="small">No roster posted.</p>'}
+    <h3 class="pbg">Roster (${R.length})</h3>${R.length?`<div style="columns:2;font-size:14px">${R.map(n=>{const nm=svName(n);const o=svMatch(nm).exact.filter(e=>!(e.doc===d.id&&e.team===team));return `<div style="break-inside:avoid">${esc(typeof n==='string'?n:((n.num?'#'+n.num+' ':'')+n.n))}${o.length?`<div class="small" style="color:var(--mut,#666)">${o.map(e=>`${esc(e.season.replace(/(\w)\w+ (\d{2})(\d{2})/,'$1$3'))} ${esc(e.full)}`).join(' · ')}</div>`:''}</div>`}).join('')}</div>`:'<p class="small">No roster posted.</p>'}
     <h3 class="pbg">Games</h3>${G.map(x=>{const home=x.home===team,u=home?x.hs:x.as,o=home?x.as:x.hs;return `<div class="small">${x.date?fmtD(x.date):''} ${home?'vs':'@'} ${esc(home?x.away:x.home)} ${u!=null&&u!==''?`<b>${+u>+o?'W':+u<+o?'L':'T'} ${u}-${o}</b>`:''}</div>`}).join('')||'<p class="small">None.</p>'}</div>`}
+
+/* ---- Players: cross-reference names across every synced season, city and division ----
+   Exact = same first and last name (case, accents, punctuation and Jr./III ignored).
+   Possible = same last name and a first name that starts the same (Will / William, Gabe / Gabriel). */
+const svNorm=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,'').replace(/[^a-z ]+/g,'').replace(/\s+/g,' ').trim();
+const svName=x=>typeof x==='string'?x:(x&&x.n)||'';
+function svIdx(){const D=SV.docs||[];const sig=D.length+':'+D.reduce((a,d)=>a+(d.syncedAt||0),0);if(SV.ix&&SV.ix.sig===sig)return SV.ix;
+  const all=[],byFull={},byLast={};
+  D.forEach(d=>Object.entries(d.rosters||{}).forEach(([team,R])=>(R||[]).forEach(x=>{const n=svName(x);const k=svNorm(n);if(!k)return;
+    const st=(d.standings||[]).find(r=>r.team===team)||{};
+    const e={n,k,first:k.split(' ')[0],last:k.split(' ').slice(-1)[0],season:d.season,site:d.site,div:d.div,team,full:st.full||team,rec:st.gp?svRec(st):'',coach:String((d.coaches||{})[team]||'').replace(/\s*\(coach\)/gi,''),doc:d.id};
+    all.push(e);(byFull[k]=byFull[k]||[]).push(e);(byLast[e.last]=byLast[e.last]||[]).push(e)})));
+  return SV.ix={sig,all,byFull,byLast,players:Object.keys(byFull).length}}
+function svMatch(name){const ix=svIdx(),k=svNorm(name);if(!k)return {exact:[],maybe:[]};const p=k.split(' '),f=p[0],l=p.slice(-1)[0];
+  const exact=ix.byFull[k]||[];const maybe=p.length>1?(ix.byLast[l]||[]).filter(e=>e.k!==k&&(e.first.startsWith(f.slice(0,3))||f.startsWith(e.first.slice(0,3)))):[];
+  const ord=(a,b)=>String(b.season).localeCompare(String(a.season))||a.site.localeCompare(b.site);return {exact:exact.slice().sort(ord),maybe:maybe.slice().sort(ord)}}
+function svHit(e,showName){return `<div class="small" style="margin:2px 0">${showName?`<b>${esc(e.n)}</b> · `:''}${esc(e.season)} · ${esc(e.site)} ${esc(e.div)} · <b>${esc(e.full)}</b>${e.rec?` (${e.rec})`:''}${e.coach?` · coach ${esc(e.coach)}`:''}</div>`}
+function svPlayersPanel(){const ix=svIdx();const q=SV.pq||'';const lines=q.split(/\n|,|;/).map(x=>x.replace(/^\s*#?\d+[\s.)-]+/,'').trim()).filter(Boolean);
+  let out='';
+  if(SV.bb&&!q)return svBBPanel(ix);
+  if(lines.length===1){const m=svMatch(lines[0]);const L=lines[0].trim().split(/\s+/).length===1?ix.all.filter(e=>e.k.includes(svNorm(lines[0]))):null;
+    out=L?(L.length?`<p class="small">${L.length} roster spot${L.length===1?'':'s'} with “${esc(lines[0])}”${L.length>60?' (first 60)':''}:</p>${L.slice(0,60).map(e=>svHit(e,true)).join('')}`:'<p class="small">No one by that name.</p>')
+      :(m.exact.length||m.maybe.length?`${m.exact.map(e=>svHit(e,true)).join('')}${m.maybe.length?`<p class="small" style="margin-top:6px">Possible matches:</p>${m.maybe.map(e=>svHit(e,true)).join('')}`:''}`:'<p class="small">Not on any synced P2P roster.</p>')}
+  else if(lines.length>1){const R=lines.map(n=>({n,m:svMatch(n)}));const hit=R.filter(r=>r.m.exact.length).length,maybe=R.filter(r=>!r.m.exact.length&&r.m.maybe.length).length;
+    out=`<p class="small"><b>${hit}</b> of ${R.length} found on past P2P rosters${maybe?`, <b>${maybe}</b> possible`:''}, <b>${R.length-hit-maybe}</b> new.</p>
+     <div class="scroll"><table><thead><tr><th>Name</th><th>P2P history</th></tr></thead><tbody>${R.map(r=>`<tr><td>${esc(r.n)}</td><td>${r.m.exact.length?r.m.exact.map(e=>svHit(e,false)).join(''):r.m.maybe.length?`<span class="small">Possible:</span>${r.m.maybe.map(e=>svHit(e,true)).join('')}`:'<span class="small">New to P2P</span>'}</td></tr>`).join('')}</tbody></table></div>`}
+  return `<div class="panel" id="svPl"><h2>Players · cross-reference <span class="r">${ix.players} players · ${ix.all.length} roster spots</span></h2>
+    <p class="small">Every synced P2P roster (all seasons, both cities, every division). Type a name, or paste a whole list (one per line): a new spring roster, a basketball roster, a sign-up sheet.</p>
+    <textarea id="svPq" rows="3" placeholder="First Last&#10;First Last">${esc(q)}</textarea>
+    <div class="btnrow"><button class="btn sm" id="svPgo">Look up</button><button class="btn ghost sm" id="svPours">Our ${esc(T().short)} ${esc(T().grade)} roster</button><button class="btn ghost sm" id="svPbb">🏀 Basketball rosters</button>${q?'<button class="btn ghost sm" id="svPclr">Clear</button>':''}</div>${out}</div>`}
+function svPlayersWire(){if(!$('svPq'))return;const go=()=>{SV.pq=$('svPq').value;renderAll();const e=$('svPl');if(e)e.scrollIntoView({block:'start'})};
+  $('svPgo').onclick=go;$('svPq').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!$('svPq').value.includes('\n')){e.preventDefault();go()}};
+  $('svPours').onclick=()=>{const R=roster(H.k);if(!R.length){toast('No players on the roster yet.');return}$('svPq').value=R.map(p=>p.n).join('\n');go()};
+  if($('svPclr'))$('svPclr').onclick=()=>{SV.pq='';SV.bb=null;renderAll()}
+  $('svPbb').onclick=svBBLoad}
+// MVYB basketball teams in the same Firebase project: their parent-safe rosters (teams/<k>/public/roster).
+// Readable by league admins; other football coaches get a short note instead.
+const BB_TEAMS=[['lal','Lakers 1/2 Advanced'],['nug','Nuggets 3/4 Boys'],['buf','Buffaloes 5/6 Boys']];
+async function svBBLoad(){SV.pq='';SV.bb={loading:true};renderAll();
+  const R=await Promise.all(BB_TEAMS.map(([k,lab])=>FB.db.doc(`teams/${k}/public/roster`).get().then(s=>({k,lab,players:((s.exists&&s.data().players)||[]).map(svName).filter(Boolean)}),e=>({k,lab,err:e&&e.code||'error',players:[]}))));
+  SV.bb={teams:R};renderAll();const e=$('svPl');if(e)e.scrollIntoView({block:'start'})}
+function svBBPanel(ix){const head=`<div class="panel" id="svPl"><h2>Players · basketball cross-reference <span class="r">${ix.players} P2P players</span></h2>
+    <div class="btnrow"><button class="btn ghost sm" id="svPclr">Back to search</button><button class="btn ghost sm" id="svPbb">Reload basketball rosters</button><span style="display:none"><textarea id="svPq"></textarea><button id="svPgo"></button><button id="svPours"></button></span></div>`;
+  if(SV.bb.loading)return head+'<p class="small">Loading the basketball rosters…</p></div>';
+  const T2=SV.bb.teams||[];if(T2.every(t=>t.err))return head+`<p class="small">The basketball rosters are open to league admins only. Paste a basketball roster into the search box instead.</p></div>`;
+  let all=0,hit=0;const body=T2.map(t=>{if(t.err)return `<h3 class="pbg">${esc(t.lab)}</h3><p class="small">Can’t read this roster.</p>`;
+    const rows=t.players.map(n=>{const m=svMatch(n);all++;if(m.exact.length)hit++;return `<tr><td>${esc(n)}</td><td>${m.exact.length?m.exact.map(e=>svHit(e,false)).join(''):m.maybe.length?`<span class="small">Possible:</span>${m.maybe.map(e=>svHit(e,true)).join('')}`:'<span class="small">Not in P2P</span>'}</td></tr>`}).join('');
+    return `<h3 class="pbg">🏀 ${esc(t.lab)} <span class="small">(${t.players.length})</span></h3>${t.players.length?`<div class="scroll"><table><thead><tr><th>Player</th><th>P2P flag football</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="small">No roster saved yet.</p>'}`}).join('');
+  return head+`<p class="small"><b>${hit}</b> of ${all} basketball players also played P2P flag football.</p>${body}</div>`}
