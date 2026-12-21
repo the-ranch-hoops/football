@@ -167,3 +167,21 @@ textarea.big{min-height:110px}
 /* Playmaker PDF import */
 .pbprog{height:8px;background:#e6e6e6;border-radius:4px;overflow:hidden;margin:8px 0}.pbprog i{display:block;height:100%;background:var(--turf,#2e7d32);transition:width .2s}
 .pbck{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600}.pbck input{width:18px;height:18px}
+/* Drill library: compact filters, one line per drill, own scroll box */
+.drf{display:grid;grid-template-columns:1fr 1fr;gap:6px}.drf input{grid-column:1/-1}
+.drf select,.drf input{width:100%;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.drh{margin:6px 0}
+.drlist{max-height:440px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
+.drlist .drl{border-top:1px solid var(--line);padding:0}.drlist .drl:first-child{border-top:0}
+.drl summary{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;list-style:none}.drl summary::-webkit-details-marker{display:none}
+.drl summary b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.drl summary .small{white-space:nowrap}
+.drl summary::after{content:'▸';color:#888;font-size:12px}.drl[open] summary::after{content:'▾'}
+.drl[open]{background:#fafaf7}.drl>div{padding:0 10px 6px}
+.drv{flex:none;display:inline-grid;place-items:center;width:26px;height:22px;border-radius:6px;background:#c4302b;color:#fff!important;text-decoration:none;font-size:11px}
+.notel{max-height:300px;overflow-y:auto;overscroll-behavior:contain}
+/* Practice plan blocks: compact */
+.blk{padding:6px 0;gap:8px}.blk .bcat{font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:10.5px;line-height:1.2}
+.bhow summary{cursor:pointer;color:var(--turfdk,#2e7d32);font-weight:700;margin-top:3px}.bhow>div{margin-top:3px}
+.bnote{margin-top:4px;font-size:13px;padding:4px 6px}
+.bmin{display:flex;align-items:center;gap:4px}.bmin input{width:52px}
+.bbtn{margin:0;flex-wrap:nowrap;gap:4px}.bbtn .btn{padding:4px 8px}
