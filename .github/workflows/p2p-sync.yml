@@ -1,0 +1,64 @@
+# P2P league sync: copies every Temecula and Murrieta division from www.pylon2pylon.com (standings, results,
+# rosters, coaches) into Firestore fbleague/* for the Coaches' Hub Season tab. Rosters stay in Firestore
+# (coach-only rules) and are never committed here.
+# Runs late Friday night and Saturday morning (games are Fridays), or by hand from the Actions tab.
+# Needs the FIREBASE_SERVICE_ACCOUNT repo secret; until it exists, this job just skips.
+name: Sync P2P league data
+on:
+  schedule:
+    - cron: '17 7 * * 6'    # Fri ~11 PM Pacific
+    - cron: '43 16 * * 6'   # Sat ~8-9 AM Pacific
+  workflow_dispatch:
+    inputs:
+      season:
+        description: 'One season only, e.g. "Fall 2026" (blank = every season on the site)'
+        required: false
+concurrency: p2p-league-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for the Firebase key
+        id: key
+        env: { SA: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+        run: if [ -n "$SA" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "No FIREBASE_SERVICE_ACCOUNT secret yet, skipping."; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok
+        with: { node-version: 22 }
+      - name: Install firebase-admin
+        if: steps.key.outputs.ok
+        run: cd .github/scripts && npm install --no-save --no-audit --no-fund firebase-admin@12
+      - name: Sign in to Google
+        if: steps.key.outputs.ok
+        env: { SA: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' }
+        run: |
+          # Copying from a terminal can add line breaks where long lines wrapped; strip those out.
+          python3 - <<'PY'
+          import os, json, base64
+          raw = os.environ['SA'].replace('\r', '').strip()
+          if not raw.startswith('{'):
+              raw = base64.b64decode(raw).decode()
+          out, ins, esc = [], False, False
+          for ch in raw:
+              if ins:
+                  if esc: esc = False
+                  elif ch == '\\': esc = True
+                  elif ch == '"': ins = False
+                  elif ch == '\n': continue
+              elif ch == '"': ins = True
+              out.append(ch)
+          k = json.loads(''.join(out))
+          assert k.get('type') == 'service_account' and 'BEGIN PRIVATE KEY' in k['private_key'], 'That does not look like a service account key'
+          path = os.path.join(os.environ['RUNNER_TEMP'], 'sa.json')
+          open(path, 'w').write(json.dumps(k))
+          open(os.environ['GITHUB_ENV'], 'a').write('GOOGLE_APPLICATION_CREDENTIALS=' + path + '\n')
+          print('Key OK for', k['client_email'])
+          PY
+      - name: Sync
+        if: steps.key.outputs.ok
+        env: { SEASON: '${{ inputs.season }}' }
+        run: |
+          cd .github/scripts
+          if [ -n "$SEASON" ]; then node p2p-sync.mjs --season "$SEASON"; else node p2p-sync.mjs; fi

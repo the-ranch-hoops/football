@@ -1,0 +1,29 @@
+{
+ "name": "Bears 1/2 Flag Football",
+ "short_name": "1/2 Flag",
+ "description": "Chicago Bears · P2P flag football, Spring 2027 · schedule, news and RSVPs",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0B162A",
+ "theme_color": "#0B162A",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
