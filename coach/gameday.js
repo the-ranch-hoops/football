@@ -136,8 +136,8 @@ RENDER.game=function(){const k=H.k,t=T(),G=gdGames(k);const gid=GD.k===k&&G.some
     <div class="panel"><h2>Game plan <span class="r">coaches only</span></h2>
      <div class="f"><label for="gpOpp">About the opponent</label><textarea id="gpOpp" rows="2" placeholder="Fast QB who runs right; zone on 3rd down…">${esc((d.plan||{}).opp||'')}</textarea></div>
      <div class="f" style="margin-top:8px"><label for="gpKeys">Three keys</label><textarea id="gpKeys" rows="3" placeholder="One per line">${esc((d.plan||{}).keys||'')}</textarea></div>
-     <div class="f" style="margin-top:8px"><label for="gpOff">Offense: plays to call</label><textarea id="gpOff" rows="3" placeholder="One per line. (Playbook numbers come later.)">${esc((d.plan||{}).off||'')}</textarea></div>
-     <div class="f" style="margin-top:8px"><label for="gpDef">Defense</label><textarea id="gpDef" rows="2">${esc((d.plan||{}).def||'')}</textarea></div>
+     <div class="f" style="margin-top:8px"><label for="gpOff">Offense: plays to call</label><textarea id="gpOff" rows="3" placeholder="One per line, e.g. 15 BASE RIGHT - GEORGIA">${esc((d.plan||{}).off||'')}</textarea>${gpPick(k,'O','gpOff')}</div>
+     <div class="f" style="margin-top:8px"><label for="gpDef">Defense</label><textarea id="gpDef" rows="2">${esc((d.plan||{}).def||'')}</textarea>${gpPick(k,'D','gpDef')}</div>
      <div class="f" style="margin-top:8px"><label for="gpNote">Notes</label><textarea id="gpNote" rows="2">${esc((d.plan||{}).notes||'')}</textarea></div>
      <div class="btnrow"><button class="btn sm" id="gpSave">Save game plan</button><span class="small" id="gpM"></span></div>
      <h3 class="pbg">Message on the parent card</h3><textarea id="gpPar" rows="2" placeholder="Wear the team jersey. Bring water. Let’s go ${esc(t.short)}!">${esc(d.pnote||'')}</textarea></div>
@@ -159,6 +159,7 @@ RENDER.game=function(){const k=H.k,t=T(),G=gdGames(k);const gid=GD.k===k&&G.some
   if($('gdFill'))$('gdFill').onclick=()=>gdSave({pos:fillAll(k,sit,ids,pos,rng(Date.now()),false)});
   if($('gdRedoPos'))$('gdRedoPos').onclick=()=>{if(!sure($('gdRedoPos')))return;gdSave({pos:fillAll(k,sit,ids,{},rng(Date.now()),true)})};
   $('gpSave').onclick=async()=>{await gdSave({plan:{opp:$('gpOpp').value,keys:$('gpKeys').value,off:$('gpOff').value,def:$('gpDef').value,notes:$('gpNote').value},pnote:$('gpPar').value});$('gpM').textContent=' Saved'};
+  document.querySelectorAll('[data-gpk]').forEach(sel=>sel.onchange=()=>{const ta=$(sel.dataset.gpk);if(!sel.value||!ta)return;ta.value=(ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n':'')+sel.value;sel.value=''});
   $('gpPar').onchange=()=>gdSave({pnote:$('gpPar').value});
   $('cdLineup').onclick=()=>printLineup(k,g,ids,sit);
   $('cdPlan').onclick=()=>printPlan(k,g,ids,sit,pos,GD.doc.plan||{});
@@ -180,6 +181,9 @@ function wireRules(k){const save=L=>saveHub(k,'rules',Object.assign({},H.rules[k
     save(rulesOf(k).concat(Object.assign({id:'r'+rid()},RULEDRAFT)));RULEDRAFT={type:RULEDRAFT.type,pos:RULEDRAFT.pos,players:[]}}}
 
 /* ---------- printouts ---------- */
+// Add a play from the team's Playbook to the game plan.
+function gpPick(k,side,ta){if(typeof pbPlays!=='function')return '';pbSub(k);const L=pbPlays(k).filter(p=>p.side===side);if(!L.length)return '';
+  return `<select data-gpk="${ta}" aria-label="Add from playbook" style="margin-top:4px"><option value="">+ Add from playbook…</option>${L.map(p=>`<option value="${esc(pbLabel(p))}">${esc(pbLabel(p))}</option>`).join('')}</select>`}
 function printPage(title,css,body){const w=window.open('','_blank');if(!w){alert('Your browser blocked the new tab. Allow pop-ups for this site and try again.');return}
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}${css}
     .bar{position:sticky;top:0;background:#eee;padding:8px;text-align:center}.bar button{font:inherit;font-weight:700;padding:8px 14px}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()">Print</button></div>${body}<script>setTimeout(function(){print()},500)<\/script></body></html>`);
