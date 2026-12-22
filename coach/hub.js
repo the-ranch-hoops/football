@@ -96,6 +96,21 @@ function banner(){let b=$('rulesNote');if(!H.denied){if(b)b.remove();return}if(b
 /* ---------- what the team app shows ---------- */
 function roster(k){return ((H.roster[k]||{}).players||[]).filter(p=>p&&p.n)}
 function games(k){return ((H.sched[k]||{}).games||[]).filter(g=>g&&g.date).slice().sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))}
+/* ---------- sample season (until the league posts the Spring bracket) ----------
+   Last fall's schedule for the same team (the Bears use the Temecula 1/2 Cowboys), moved to Fridays from Feb 5. */
+const LASTFALL={fbears:{site:'Temecula',div:'1st/2nd Grade',team:'1/2 Cowboys'},fbuf34:{site:'Temecula',div:'3rd/4th Grade',team:'3/4 Colorado'},
+  flong:{site:'Temecula',div:'3rd/4th Grade Girls',team:'3/4 Texas Girls'},fbuf56:{site:'Temecula',div:'5th/6th Grade',team:'5/6 Colorado'}};
+const SAMPLE_START='2027-02-05',SAMPLE_TIME='17:30';
+function oppShortName(n){return String(n||'').replace(/^\s*(K|\d)\/\d\s+/,'').replace(/\s+girls\s*$/i,'').trim()}
+function lastFall(k){const L=LASTFALL[k];if(!L)return [];if(typeof svStart==='function')svStart();if(!SV.docs)return null;
+  const d=SV.docs.filter(x=>/^fall/i.test(x.season)&&x.site===L.site&&x.div===L.div).sort((a,b)=>String(b.season).localeCompare(String(a.season)))[0];if(!d)return [];
+  return (d.games||[]).filter(g=>g.home===L.team||g.away===L.team).sort((a,b)=>String(a.date).localeCompare(String(b.date)))}
+function sampleGames(k){const F=lastFall(k);if(F===null)return null;if(!F.length)return [];const L=LASTFALL[k];const d0=new Date(F[0].date+'T12:00');const s0=new Date(SAMPLE_START+'T12:00');
+  return F.map((g,i)=>{const wk=Math.round((new Date(g.date+'T12:00')-d0)/(7*864e5));const dt=new Date(s0.getTime()+wk*7*864e5);const home=g.home===L.team;
+    const us=home?g.hs:g.as,them=home?g.as:g.hs;const done=us!=null&&us!==''&&them!=null&&them!=='';
+    return {id:'sample-'+(i+1),sample:true,date:ymd(dt),time:SAMPLE_TIME,opp:oppShortName(home?g.away:g.home),ha:home?'HOME':'AWAY',field:String(g.field||''),loc:'',
+      fall:done?`${+us>+them?'W':+us<+them?'L':'T'} ${us}-${them}`:'',fallDate:g.date}})}
+function sampleNote(k){const L=LASTFALL[k];return L?`last fall’s ${L.site} ${L.team} schedule`:'a sample schedule'}
 function pracList(k){const S=H.sched[k]||{},ti=H.tinfo[k]||{},prs=S.prs||{},out=[];
   const gd=games(k).map(g=>g.date);const today=new Date();today.setHours(0,0,0,0);const from0=new Date(today.getTime()-28*864e5);
   (S.slots||[]).forEach(sl=>{if(!sl||sl.dow==null)return;const a=sl.from?pd(sl.from):from0;const b=sl.to?pd(sl.to):(gd.length?pd(gd[gd.length-1]):new Date(today.getTime()+120*864e5));
@@ -218,6 +233,12 @@ function renderAll(){if(!H.k)return;applyTheme();teamTabs();
 
 /* ---------- Schedule ---------- */
 let GEDIT=null,PEDIT=null;
+function sampleSchedHtml(k){const S=sampleGames(k);if(S===null)return '<p class="small">Loading last season…</p>';
+  if(!S.length)return '<p class="small">No games yet. Add them as the league posts the bracket.</p>';const t=TEAMS[k];
+  return `<div class="sampleban"><b>Sample schedule.</b> No Spring games yet, so this is ${esc(sampleNote(k))}: the same opponents and fields, moved to Fridays from ${esc(fmtD(SAMPLE_START))} with a ${esc(t12(SAMPLE_TIME))} start. It goes away when you add your first game. Game day uses it too.</div>
+   <div class="scroll"><table class="tbl sample"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Last fall</th></tr></thead><tbody>${S.map(g=>`<tr>
+    <td>${fmtD(g.date)}</td><td>${t12(g.time)}</td><td><b>${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp)}</b></td><td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
+    <td>${g.fall?`<b class="${g.fall[0]==='W'?'win':''}">${esc(g.fall)}</b> <span class="small">${esc(fmtD(g.fallDate))}</span>`:'—'}</td></tr>`).join('')}</tbody></table></div>`}
 function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(new Date());const P=pracList(k).filter(p=>p.date>=today).slice(0,24);
   const gEd=GEDIT&&GEDIT!=='new'?G.find(g=>g.id===GEDIT):null;const g0=gEd||{date:nextFriday(),time:'',opp:'',field:'',ha:'HOME',loc:''};
   $('main').innerHTML=`<div class="g2w"><div>
@@ -226,7 +247,7 @@ function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(n
       <td>${fmtD(g.date)}</td><td>${g.time?t12(g.time):'<span class="warn">TBD</span>'}</td><td><b>${P2P_LOGO_IMG(g.opp,{grade:TEAMS[H.k].grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</b>${g.cancelled?' <span class="tagx">cancelled</span>':''}${g.note?`<div class="small">${esc(g.note)}</div>`:''}</td>
       <td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
       <td>${g.us!==''&&g.us!=null&&g.them!==''&&g.them!=null?`<b>${+g.us>+g.them?'W':+g.us<+g.them?'L':'T'}</b> ${esc(g.us)}-${esc(g.them)}`:`<button class="btn ghost sm" data-gs="${esc(g.id)}">Score</button>`}</td>
-      <td class="nw"><button class="btn ghost sm" data-ge="${esc(g.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games yet. Add them as the league posts the bracket.</p>'}
+      <td class="nw"><button class="btn ghost sm" data-ge="${esc(g.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>`:sampleSchedHtml(k)}
     <div class="btnrow"><button class="btn sm" id="gNew">+ Add a game</button><span class="small">Home is the team on the <b>top line</b> of the league bracket.</span></div>
     ${GEDIT?`<div class="edit"><h3 class="pbg">${gEd?'Edit game':'New game'}</h3><div class="fields">
       <div class="f"><label for="gD">Date</label><input type="date" id="gD" value="${esc(g0.date)}"></div>

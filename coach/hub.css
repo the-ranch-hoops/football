@@ -208,3 +208,21 @@ img[src*="/logos/teams/"],img.tlogo,img[src$="/logo.png"]{filter:drop-shadow(0 0
 .fmrec{float:right;font-size:15px;letter-spacing:.5px;color:var(--ink)}
 .fmselbar{position:sticky;top:6px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .fmck{width:22px;height:22px;flex:none;align-self:center;margin-right:4px}
+/* sample content shown before the season starts */
+.sampleban{font-size:13px;background:#fff7e6;color:#5c4100;border:1px solid #f3d19c;border-radius:10px;padding:9px 12px;margin:0 0 10px;line-height:1.45}
+.tbl.sample td{color:var(--ink)}.tbl .win,.win{color:var(--ok,#1a7f37)}
+.lenseg{display:inline-flex;border:2px solid var(--turf);border-radius:10px;overflow:hidden}.lenseg button{border:0;background:var(--card);padding:8px 16px;font-weight:800;font-size:15px;color:var(--ink)}.lenseg button.on{background:var(--turf);color:#fff}
+.prtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.prtop h2{margin:0}
+/* game day, basketball-hub layout */
+.gfacts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.gfacts>div{background:var(--soft);border-radius:10px;padding:8px 10px}.gfacts .w2{grid-column:span 2}
+.gfacts span{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}.gfacts b{font-size:16px}.gfacts b img{height:22px;vertical-align:-5px;margin-right:4px}
+@media (max-width:640px){.gfacts{grid-template-columns:1fr 1fr}}
+textarea.big{width:100%;min-height:88px}
+.gdplays .chip{font-size:12px}
+.rotb{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.rotb .btnrow{margin:8px 0 6px}.gdnr{margin-top:4px}
+.btn.dk{background:#111;color:#fff;border-color:#111}.btn:disabled{opacity:.45;cursor:default}
+.rotg .cell small{display:block;font-size:10px;font-weight:800;opacity:.9;margin-top:1px;letter-spacing:.02em}.rotg td.sc{text-align:center;font-weight:800;color:var(--mute)}
+.gdpos{margin-top:10px}.gdpos summary{cursor:pointer;font-weight:800}
+.pvtabs{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 8px}.pvtabs button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px;color:var(--ink)}.pvtabs button.on{background:#111;color:#fff;border-color:#111}
+.stage{background:#8d8a82;border-radius:12px;padding:16px;overflow:hidden;margin-top:6px}#gdScale{margin:0 auto;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.25);background:#fff}#gdPrev{border:0;display:block;background:#fff}
+@media (max-width:520px){.rotg .cell{min-width:46px;padding:7px 2px;font-size:12px}.rotg .cell small{font-size:9px}.grid td.nm{font-size:13px;padding-right:4px}}
