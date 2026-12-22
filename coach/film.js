@@ -124,15 +124,16 @@ RENDER.film=function(){fmSub();
   if(FM.imp)return fmImportView();
   const V=fmVids();const seasons=[...new Set(V.map(v=>v.season).filter(Boolean))].sort((a,b)=>fmSeasonKey(b)-fmSeasonKey(a));
   // The team picks the film (every sport linked to it); "All teams" lifts it.
-  const VT=FM.all?V:V.filter(v=>v.fb===H.k);
+  const NT=V.filter(v=>!v.fb);if(FM.none&&!NT.length)FM.none=false;
+  const VT=FM.none?NT:FM.all?V:V.filter(v=>v.fb===H.k);
   if(!FM_CATS.some(c=>c[0]===FM.sport))FM.sport='';
   const cat=(FM_CATS.find(c=>c[0]===FM.sport)||FM_CATS[0])[2];const L=VT.filter(v=>cat(v)&&(!FM.season||v.season===FM.season)&&fmHits(v,FM.q))
     .sort((a,b)=>fmSeasonKey(b.season)-fmSeasonKey(a.season)||(b.date||'').localeCompare(a.date||''));
   const opp=FM.q.trim().length>=3?fmOpps(FM.q):[];const playing=FM.play&&V.find(v=>v.id===FM.play);
   let last=null;
-  $('main').innerHTML=`<div class="panel"><h2>Film library <span class="r">${FM.all?'':esc(TEAMS[H.k].short+' '+TEAMS[H.k].grade)+' · '}${VT.length} video${VT.length===1?'':'s'}</span></h2>
+  $('main').innerHTML=`<div class="panel"><h2>Film library <span class="r">${FM.none?'No team · ':FM.all?'':esc(TEAMS[H.k].short+' '+TEAMS[H.k].grade)+' · '}${VT.length} video${VT.length===1?'':'s'}</span></h2>
      <input id="fmQ" data-live="1" value="${esc(FM.q)}" placeholder="Search an opponent, their coach, a season, a team…" style="width:100%">
-     <div class="chips fmteams" style="margin-top:8px">${H.teams.filter(k=>TEAMS[k]).map(k=>`<button class="chip ${!FM.all&&H.k===k?'on':''}" data-ft="${k}"><img src="../${TEAMS[k].path}/logo.png" alt="">${esc(TEAMS[k].short)} ${esc(TEAMS[k].grade)}</button>`).join('')}${H.teams.length>1?`<button class="chip ${FM.all?'on':''}" id="fmAll">All teams</button>`:''}</div>
+     <div class="chips fmteams" style="margin-top:8px">${H.teams.filter(k=>TEAMS[k]).map(k=>`<button class="chip ${!FM.all&&!FM.none&&H.k===k?'on':''}" data-ft="${k}"><img src="../${TEAMS[k].path}/logo.png" alt="">${esc(TEAMS[k].short)} ${esc(TEAMS[k].grade)}</button>`).join('')}${H.teams.length>1?`<button class="chip ${FM.all&&!FM.none?'on':''}" id="fmAll">All teams</button>`:''}${H.admin&&NT.length?`<button class="chip warnb ${FM.none?'on':''}" id="fmNone" title="Videos whose playlist has no team in Setup: only admins see them">No team <span class="small">${NT.length}</span></button>`:''}</div>
      <div class="chips" style="margin-top:6px">${FM_CATS.map(([v,l])=>`<button class="chip ${FM.sport===v?'on':''}" data-fs="${v}">${l} <span class="small">${VT.filter(FM_CATS.find(c=>c[0]===v)[2]).length}</span></button>`).join('')}
       <select id="fmSeason" aria-label="Season"><option value="">Every season</option>${seasons.map(s=>`<option ${FM.season===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
      ${H.admin?`<div class="btnrow"><button class="btn sm" id="fmAdd">+ Add links</button><button class="btn ghost sm" id="fmImp">⬇ Import from YouTube</button><button class="btn ghost sm" id="fmCfg" title="Which team each playlist belongs to, and each team's grade and first season">⚙ Setup</button><button class="btn ghost sm" id="fmRe" title="Read every video's title and description from YouTube again: opponent, score, date, round, division and type">↻ Re-read from YouTube</button>${FM.msg?`<span class="small">${esc(FM.msg)}</span>`:''}</div>`:''}</div>
@@ -149,8 +150,9 @@ RENDER.film=function(){fmSub();
    ${FM.edit?'<div id="fmEd"></div>':''}`;
   const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
   on('[data-fs]',b=>{FM.sport=b.dataset.fs;LS.set('fm.sport',FM.sport);renderAll()});
-  if($('fmAll'))$('fmAll').onclick=()=>{FM.all=true;renderAll()};
-  on('[data-ft]',b=>{FM.all=false;H.k=b.dataset.ft;LS.set('cur',H.k);renderAll()});
+  if($('fmAll'))$('fmAll').onclick=()=>{FM.all=true;FM.none=false;renderAll()};
+  if($('fmNone'))$('fmNone').onclick=()=>{FM.none=true;renderAll()};
+  on('[data-ft]',b=>{FM.all=false;FM.none=false;H.k=b.dataset.ft;LS.set('cur',H.k);renderAll()});
   on('[data-fplay]',b=>{FM.play=b.dataset.fplay;renderAll();window.scrollTo(0,0)});
   on('[data-fed]',b=>{FM.edit=b.dataset.fed;fmEditDlg()});
   if($('fmClose'))$('fmClose').onclick=()=>{FM.play=null;renderAll()};
@@ -165,8 +167,12 @@ async function fmReread(){const V=fmVids();let n=0,note='';$('fmRe').disabled=tr
       (j.items||[]).forEach(it=>D[it.id]={desc:String(it.snippet.description||'').slice(0,600),pub:it.snippet.publishedAt||''})}}
   catch(e){note=' Descriptions not read ('+fmYTErr(e)+'), titles only.'}
   $('fmRe').textContent='Reading titles…';
-  const G=fmGuessAll(V.map(v=>({yt:v.yt,title:v.title,desc:(D[v.yt]||{}).desc??v.desc,pub:v.pub||(D[v.yt]||{}).pub||v.date,pl:v.pl,fb:FM_CFG().pls[v.pl]||v.fb,_v:v})));
-  try{for(const [i,v] of V.entries()){const g=G[i];
+  try{n=await fmRelabel(D);FM.msg=(n?`Updated ${n} video${n===1?'':'s'} from YouTube.`:'Every video already matches YouTube.')+note}catch(e){FM.msg='Didn’t finish: '+(e.code||e.message)}
+  renderAll()}
+// Labels every saved video again from its title and description (D: fresh ones from YouTube, else the saved ones),
+// with each playlist's team from Setup. Saves only what changed; returns how many videos changed.
+async function fmRelabel(D){const V=fmVids();let n=0;const G=fmGuessAll(V.map(v=>({yt:v.yt,title:v.title,desc:(D[v.yt]||{}).desc??v.desc,pub:v.pub||(D[v.yt]||{}).pub||v.date,pl:v.pl,fb:FM_CFG().pls[v.pl]||v.fb,_v:v})));
+  for(const [i,v] of V.entries()){const g=G[i];
       const up={};['opp','us','them','ha','div','team','kind','season','round','date','fb'].forEach(f=>{const x=g[f]==null?'':String(g[f]);if(x&&x!==String(v[f]??''))up[f]=x});
       if(v.player)up.player='';  // kids' names are no longer kept
       if(D[v.yt]&&D[v.yt].desc!==(v.desc||''))up.desc=D[v.yt].desc;
@@ -174,8 +180,7 @@ async function fmReread(){const V=fmVids();let n=0,note='';$('fmRe').disabled=tr
       if(g.kind==='scout'&&v.kind!=='scout'){up.kind='scout';['div','us','them','team'].forEach(f=>up[f]='')}
       if(g.sport&&g.sport!==v.sport&&g.sportBy)up.sport=g.sport;
       if(Object.keys(up).length){await FB.db.doc('fbfilm/'+v.id).set(up,{merge:true});n++}}
-    FM.msg=(n?`Updated ${n} video${n===1?'':'s'} from YouTube.`:'Every video already matches YouTube.')+note}catch(e){FM.msg='Didn’t finish: '+(e.code||e.message)}
-  renderAll()}
+  return n}
 
 function fmYtId(s){const m=/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/.exec(s||'');return m?m[1]:/^[A-Za-z0-9_-]{11}$/.test(s||'')?s:''}
 function fmFields(v,pre){const sp=v.sport||'fb',seasonsSel=[];const y=new Date().getFullYear();for(let yy=y+1;yy>=y-5;yy--)fmSeasons(sp).slice().reverse().forEach(s=>seasonsSel.push(`${s} ${yy}`));
@@ -220,7 +225,11 @@ function fmCfgDlg(){const c=FM_CFG(),T=JSON.parse(JSON.stringify(c.teams)),PL={}
   $('fcSave').onclick=async()=>{const teams={},pls={};
     ks.forEach(k=>{const g=document.querySelector(`[data-cg="${k}"]`).value,f=document.querySelector(`[data-cs="${k}"]`).value;if(g!==''||f)teams[k]={grade:g,first:f}});
     known.forEach((pl,i)=>{pls[pl]=document.querySelector(`[data-cp="${i}"]`).value});
-    await FB.db.doc('fbfilm/_cfg').set({teams,pls,at:Date.now(),by:myName()});pbModalClose();  // replaces any older list of kids
+    $('fcSave').disabled=true;$('fcSave').textContent='Saving…';
+    await FB.db.doc('fbfilm/_cfg').set({teams,pls,at:Date.now(),by:myName()});  // replaces any older list of kids
+    const c=FM.list.find(x=>x.id==='_cfg');if(c){delete c.players;Object.assign(c,{teams,pls})}else FM.list.push({id:'_cfg',teams,pls});
+    try{const n=await fmRelabel({});FM.msg=n?`Setup saved. ${n} video${n===1?'':'s'} re-labeled.`:'Setup saved.'}catch(e){FM.msg='Setup saved; re-labeling didn’t finish: '+(e.code||e.message)}
+    pbModalClose();
     if(FM.imp&&FM.imp.rows){FM.imp.rows.forEach(r=>r.fb='');const G=fmGuessAll(FM.imp.rows);FM.imp.rows.forEach((r,i)=>Object.assign(r,G[i]))}renderAll()}})}
 
 /* ---------- import from YouTube ----------
