@@ -9,7 +9,7 @@ const shAbs=u=>u&&!/^(https?:|data:)/.test(u)?location.origin+location.pathname.
 const shLogo=t=>shAbs(`${t.path}/logo.png`);
 const SH_P2P=()=>shAbs('app/ic/p2p.png');
 const SH_YELL={Buffaloes:'GO BUFFS',Longhorns:'HOOK ’EM HORNS',Bears:'BEAR DOWN'};
-const SH_POSC={X:'#E8772E',L:'#2F6FBF',C:'#3d3d3d',Q:'#D9443F',R:'#2A7F6F',Y:'#E2B21C',FS:'#E2C21C',SS:'#2A7F6F',DEEP:'#2F6FBF',DOG:'#D9443F',BOWSER:'#555'};
+const SH_POSC={X:'#FF7A00',L:'#0273CF',C:'#4D4D4D',Q:'#E50101',R:'#00746B',Y:'#E1C501',CB:'#0273CF',S:'#00746B',FS:'#E2C21C',SS:'#2A7F6F',DEEP:'#2F6FBF',DOG:'#D9443F',BOWSER:'#555'};
 const SH_DIV={'K/1':'KINDER','1/2':'FROSH','3/4':'SOPH','5/6':'JUNIOR','7/8':'SENIOR'};
 // Main color of the teams we play (logo slug → color), so the opponent shows in its own color like the real cards.
 const SH_OPPC={'alabama-crimson-tide':'#9E1B32','air-force-falcons':'#003087','arizona-wildcats':'#CC0033','arizona-state-sun-devils':'#8C1D40','arkansas-razorbacks':'#9D2235',
@@ -102,7 +102,7 @@ planSheet=function(k,g,ids,sit,pos,d){const t=TEAMS[k],o=shOpp(k,g.opp||'');cons
     return Array.from({length:n},(_,i)=>OFF[(st+i)%OFF.length]).map(p=>`<div class="sr"><b class="pn">${esc(p.num===''||p.num==null?'·':p.num)}</b><b class="pnm">${esc(String(p.name||'').toUpperCase())}</b><span class="ty">${esc(((p.tag||'').split('·')[0]||'').trim().toUpperCase().slice(0,10))}</span><span class="ds">${esc(String(p.desc||p.reads||'').split(/(?<=\.)\s/)[0].slice(0,140))}</span></div>`).join('')};
   const qtr=q=>{const P=qOf(q);const s=sits(q);return `<div class="qb"><div class="qh"><b class="qn">${ord[q-1]} QTR</b><span>CENTER · <b>${esc(nm(P.C)||'—')}</b> &nbsp;·&nbsp; QB · <b>${esc(nm(P.Q)||'—')}</b></span></div>${script(q)}
     <div class="qf"><span><b>SITS</b> ${s.length?esc(s.join(' · ')):'ALL PLAY'}</span><span><b>OFF</b> ${OFFP.map(x=>`${x} ${esc(nm(P[x])||'—')}`).join(' · ')}</span></div></div>`};
-  const tbl=(slots,lab)=>`<table class="pt"><tr><th class="pk">${lab}</th>${ord.map(x=>`<th>${x}</th>`).join('')}</tr>${slots.map(s=>`<tr><td class="pk" style="background:${SH_POSC[plab(s)]||'#555'}">${esc(plab(s))}</td>${QS.map(q=>`<td>${esc(nm(qOf(q)[s])||'')}</td>`).join('')}</tr>`).join('')}</table>`;
+  const tbl=(slots,lab)=>`<table class="pt"><tr><th class="pk">${lab}</th>${ord.map(x=>`<th>${x}</th>`).join('')}</tr>${slots.map(s=>`<tr><td class="pk" style="background:${SH_POSC[plab(s)]||'#555'}">${esc(plab(s))}</td>${QS.map(q=>{const id=qOf(q)[s];const wl=id&&!OFFP.includes(s)?(((d.dlab||{})[q]||{})[id]||''):'';return `<td>${esc(nm(id)||'')}${wl?` <i>(${esc(wl)})</i>`:''}</td>`}).join('')}</tr>`).join('')}</table>`;
   const N=ids.length;const sitL=QS.map(q=>`${ord[q-1]}: ${sits(q).join(', ')||'ALL PLAY'}`).join(' · ');
   let chk=[];try{const pr=problems(k,ids,sit,pos);chk=(pr.hard||[]).map(x=>'✕ '+x).concat((pr.soft||[]).slice(0,3).map(x=>'! '+x));if(!chk.length)chk=['✓ Every P2P substitution rule checks out','✓ matches the league card']}catch(e){}
   let nr=[];try{nr=(noteRules(k).rules||[]).map(r=>'✓ '+ruleText(k,r))}catch(e){}

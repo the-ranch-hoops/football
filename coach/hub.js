@@ -222,7 +222,7 @@ function teamTabs(){$('teamTabs').innerHTML=H.teams.map(k=>{const t=TEAMS[k];ret
   $('teamTabs').querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{H.k=b.dataset.k;LS.set('cur',H.k);renderAll()})}
 function applyTheme(){const t=T(),r=document.documentElement.style;r.setProperty('--c1',t.c1);r.setProperty('--c2',t.c2);r.setProperty('--tink',t.ink);r.setProperty('--on1',t.on1)}
 const RENDER={};
-function renderAll(){if(!H.k)return;applyTheme();teamTabs();
+function renderAll(){if(!H.k)return;{const gp=document.getElementById("gdPop");if(gp&&H.view!=="game")gp.remove()}applyTheme();teamTabs();
   if(!VIEWS.some(v=>v[0]===H.view))H.view='game';
   $('nav').querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===H.view));
   const y=window.scrollY;
