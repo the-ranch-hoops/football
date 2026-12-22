@@ -35,16 +35,33 @@ function fmScoreLine(t){const m=/^\s*(.+?)\s*[-–:]?\s*(\d{1,3})\s*(@|\bvs\.?|\
   return m?{a:m[1].trim(),as:m[2],b:m[4].trim(),bs:m[5],at:m[3]==='@'||/^at$/i.test(m[3])}:null}
 // Fills what follows from the player: team, who "us" is in the score, division from their grade, and Scouting for
 // film from before their first filmed season (or titled "scout"). Runs on import and whenever the player, date or season changes.
+// A kid's team changes over the years (Broncos in 1/2, Colorado in 3/4, Fire Hawks for All-Stars). For each kid, season
+// and All-Star-or-not, the team name in most of their score titles is "us". Learned from the whole batch before guessing.
+const fmLine=t=>fmScoreLine(String(t||'').replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g,'').replace(/^\W+/,''));
+const fmIsAll=o=>/all[\s-]?stars?\b/i.test(`${o.title||''} ${o.desc||''}`);
+const fmLKey=o=>`${String(o.player||'').toLowerCase()}|${o.season||''}|${fmIsAll(o)?'as':''}`;
+function fmLearn(items){const C={},N={};
+  items.forEach(o=>{const L=fmLine(o.title);if(!L||!o.player||!o.season)return;const k=fmLKey(o);C[k]=C[k]||{};
+    [L.a,L.b].forEach(x=>{const n=fmNK(x);C[k][n]=(C[k][n]||0)+1;N[n]=x})});
+  const M=new Map();Object.entries(C).forEach(([k,c])=>{const r=Object.entries(c).sort((a,b)=>b[1]-a[1]);
+    if(r[0][1]>=2&&(!r[1]||r[0][1]>r[1][1]))M.set(k,N[r[0][0]])});return M}
+// Guess a batch: a first pass finds each video's kid and season, then the teams are learned (with the library for
+// context) and every video is guessed again. keep(v,g) can fill gaps from what was saved before.
+function fmGuessAll(list,keep){FM.learn=null;const g1=list.map(v=>{const g=fmGuess(v);if(keep)keep(v,g);return g});
+  const have=new Set(list.map(v=>v.yt));FM.learn=fmLearn(g1.concat(fmVids().filter(v=>!have.has(v.yt))));
+  const out=list.map(v=>{const g=fmGuess(v);if(keep)keep(v,g);fmApply(g);return g});FM.learn=null;return out}
 function fmApply(o){const P=fmPlayerOf(o.player);const t=o.title||'';
   if(P&&P.fb&&TEAMS[P.fb]){if(o.sport!=='bb'){o.fb=P.fb;if(!o.team)o.team=TEAMS[P.fb].short}}
   const L=fmScoreLine(t.replace(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/g,'').replace(/^\W+/,'')),our=fmOurNames(P);
-  if(L&&our.size){const A=our.has(fmNK(L.a)),B=our.has(fmNK(L.b));
-    if(A!==B){if(o.sportBy!=='kw'){o.sport='fb';o.sportBy='score'}o.opp=A?L.b:L.a;o.us=A?L.as:L.bs;o.them=A?L.bs:L.as;o.ha=!L.at?'':A?'AWAY':'HOME';const k=P&&TEAMS[P.fb]?P.fb:fmTeamKeyOf(A?L.a:L.b);if(k)o.team=TEAMS[k].short}}
+  const ln=FM.learn&&FM.learn.get(fmLKey(Object.assign({},o,{season:o.season||fmSeasonOf(o.sport,o.date)})));
+  if(L&&(our.size||ln)){let A=our.has(fmNK(L.a)),B=our.has(fmNK(L.b));
+    if(A===B&&ln){A=fmNK(L.a)===fmNK(ln);B=fmNK(L.b)===fmNK(ln)}else if(ln&&fmNK(ln)!==fmNK(A?L.a:L.b)&&(fmNK(L.a)===fmNK(ln)||fmNK(L.b)===fmNK(ln))){A=fmNK(L.a)===fmNK(ln);B=!A}
+    if(A!==B){if(o.sportBy!=='kw'){o.sport='fb';o.sportBy='score'}o.opp=A?L.b:L.a;o.us=A?L.as:L.bs;o.them=A?L.bs:L.as;o.ha=!L.at?'':A?'AWAY':'HOME';const side=A?L.a:L.b,k=fmTeamKeyOf(side)||(our.has(fmNK(side))&&P&&TEAMS[P.fb]?P.fb:'');o.team=k?TEAMS[k].short:side}}
   if(o.sport&&o.date&&!o.seasonFromTitle)o.season=fmSeasonOf(o.sport,o.date);
   const first=P&&P.first&&o.sport==='fb'?fmSeasonKey(P.first):0;
   const all=`${t} ${o.desc||''}`;
   o.kind=o.forceKind!=null?o.forceKind:/scout/i.test(all)||(first&&o.season&&fmSeasonKey(o.season)<first)?'scout':/all[\s-]?stars?\b/i.test(all)?'allstar':'';
-  if(o.kind==='allstar')o.team='All-Stars';
+  if(o.kind==='allstar'&&!ln)o.team='All-Stars';
   if(o.kind==='scout'){o.div='';o.us='';o.them='';o.opp=L?`${L.a} vs ${L.b}`:o.opp;o.team=''}
   else if(o.sport==='fb'){const g=fmGradeIn(P,o.season);if(g!=null)o.div=fmDivOf(g);
     else if(P&&TEAMS[P.fb]&&fmSY(o.season)===fmNowSY())o.div=TEAMS[P.fb].grade}  // no grade set: this school year's division is the team's own
@@ -131,7 +148,8 @@ RENDER.film=function(){fmSub();
   if($('fmAdd'))$('fmAdd').onclick=fmAddDlg;if($('fmImp'))$('fmImp').onclick=()=>{FM.imp={step:'key'};renderAll()};if($('fmCfg'))$('fmCfg').onclick=fmCfgDlg;if($('fmRe'))$('fmRe').onclick=fmReread};
 // Re-runs the import guesses on every saved video. Keeps notes, their coach, the part and who can watch; a Type set by hand stays.
 async function fmReread(){const V=fmVids();let n=0;$('fmRe').disabled=true;$('fmRe').textContent='Reading…';
-  try{for(const v of V){const g=fmGuess({title:v.title,desc:v.desc,pub:v.pub||v.date,pl:v.pl});if(!g.player&&v.player){g.player=v.player;fmApply(g)}
+  const G=fmGuessAll(V.map(v=>({yt:v.yt,title:v.title,desc:v.desc,pub:v.pub||v.date,pl:v.pl,_v:v})),(x,g)=>{if(!g.player&&x._v.player){g.player=x._v.player;fmApply(g)}});
+  try{for(const [i,v] of V.entries()){const g=G[i];
       const up={};['opp','us','them','ha','div','team','player','kind','season'].forEach(f=>{const x=g[f]==null?'':String(g[f]);if(x&&x!==String(v[f]??''))up[f]=x});
       if(g.kind!==(v.kind||'')&&!g.kind&&!v.kind)delete up.kind;if(g.kind==='scout'&&v.kind!=='scout'){up.kind='scout';['div','us','them','team'].forEach(f=>up[f]='')}
       if(g.sport&&g.sport!==v.sport&&g.sportBy)up.sport=g.sport;if(g.fb&&!v.fb)up.fb=g.fb;
@@ -169,7 +187,7 @@ function fmEditDlg(){const v=fmVids().find(x=>x.id===FM.edit);if(!v)return;
 function fmAddDlg(){pbModal('ADD FILM',`<p class="small">Paste YouTube links, one per line. Anything after the link on the same line is used as its title (e.g. <i>https://youtu.be/… Buffs vs Raiders 3/14/25 W 24-18</i>). Then check the labels.</p>
    <textarea id="faT" rows="6" style="width:100%"></textarea><div class="btnrow"><button class="btn" id="faGo">Next: check labels</button></div>`,()=>{
   $('faGo').onclick=()=>{const rows=$('faT').value.split('\n').map(l=>{const yt=fmYtId(l);return yt?{yt,title:l.replace(/\S*(youtu\.?be|youtube\.com)\S*/,'').trim(),pub:'',pl:''}:null}).filter(Boolean);
-    if(!rows.length){toast('No YouTube links found.');return}pbModalClose();FM.imp={step:'review',rows:rows.map(r=>Object.assign(r,fmGuess(r),{on:true}))};renderAll()}})}
+    if(!rows.length){toast('No YouTube links found.');return}pbModalClose();const G=fmGuessAll(rows);FM.imp={step:'review',rows:rows.map((r,i)=>Object.assign(r,G[i],{on:true}))};renderAll()}})}
 function fmCfgDlg(){let P=FM_CFG().players.map(p=>Object.assign({},p));if(!P.length)P=[{n:'',fb:''}];
   const sy=fmNowSY(),y=new Date().getFullYear(),firsts=[];for(let yy=y;yy>=y-8;yy--)['Fall','Spring'].forEach(s=>firsts.push(`${s} ${yy}`));
   const row=(p,i)=>`<div class="fields"><div class="f"><label>Player</label><input data-cn="${i}" value="${esc(p.n)}" placeholder="First name or nickname"></div><div class="f"><label>Football team now</label><select data-cf="${i}"><option value="">—</option>${P2P_ORDER.filter(k=>TEAMS[k]).map(k=>`<option value="${k}" ${p.fb===k?'selected':''}>${esc(TEAMS[k].short)} ${esc(TEAMS[k].grade)}</option>`).join('')}</select></div>
@@ -184,7 +202,7 @@ function fmCfgDlg(){let P=FM_CFG().players.map(p=>Object.assign({},p));if(!P.len
    <div class="btnrow"><button class="btn" id="fcSave">Save</button></div>`,()=>{draw();
   $('fcAdd').onclick=()=>{grab();P.push({n:'',fb:''});draw();const L=document.querySelectorAll('[data-cn]');L[L.length-1].focus()};
   $('fcSave').onclick=async()=>{grab();const L=P.filter(p=>p.n);
-    await FB.db.doc('fbfilm/_cfg').set({players:L,at:Date.now(),by:myName()});pbModalClose();if(FM.imp&&FM.imp.rows)FM.imp.rows.forEach(r=>Object.assign(r,fmGuess(r)));if(FM.player&&!fmGroups().some(g=>g.id===FM.player))FM.player='';renderAll()}})}
+    await FB.db.doc('fbfilm/_cfg').set({players:L,at:Date.now(),by:myName()});pbModalClose();if(FM.imp&&FM.imp.rows){const G=fmGuessAll(FM.imp.rows);FM.imp.rows.forEach((r,i)=>Object.assign(r,G[i]))}if(FM.player&&!fmGroups().some(g=>g.id===FM.player))FM.player='';renderAll()}})}
 
 /* ---------- import from YouTube ----------
    Two ways in, both from the coach's own browser:
@@ -268,7 +286,7 @@ function fmImportView(){const I=FM.imp;
       try{for(const p of I.pls.filter(p=>p.on)){const items=await fmYTAll('playlistItems',{part:'snippet,contentDetails,status',playlistId:p.id});
           items.forEach(it=>{const yt=it.contentDetails.videoId;if(!yt||seen.has(yt)||/^(Private|Deleted) video$/.test(it.snippet.title))return;seen.add(yt);
             const r={yt,title:it.snippet.title,desc:String(it.snippet.description||'').slice(0,600),pub:it.contentDetails.videoPublishedAt||it.snippet.publishedAt||'',pl:p.up?'':p.t,dup:have.has(yt),priv:it.status&&it.status.privacyStatus||''};rows.push(Object.assign(r,fmGuess(r),{on:!r.dup}))})}
-        rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));FM.imp={step:'review',rows};renderAll()}catch(e){I.err=fmYTErr(e);fmImportView()}};return}
+        {const G=fmGuessAll(rows);rows.forEach((r,i)=>Object.assign(r,G[i]))}rows.sort((a,b)=>(a.date||'').localeCompare(b.date||''));FM.imp={step:'review',rows};renderAll()}catch(e){I.err=fmYTErr(e);fmImportView()}};return}
   // review: every label editable in place, then save the checked rows
   const R=I.rows;const sel=R.filter(r=>r.on).length;const pls=[...new Set(R.map(r=>r.pl).filter(Boolean))];
   $('main').innerHTML=`<div class="panel"><h2>Check the labels <span class="r">${sel} of ${R.length} selected</span></h2>
