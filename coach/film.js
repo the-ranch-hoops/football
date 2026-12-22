@@ -33,7 +33,8 @@ function fmNamesOf(k){const t=TEAMS[k],n=new Set([t.name,t.short,t.name.split(' 
 function fmOurNames(P){const n=new Set();(P&&TEAMS[P.fb]?[P.fb]:P2P_ORDER.filter(k=>TEAMS[k])).forEach(k=>fmNamesOf(k).forEach(x=>n.add(x)));return n}
 const fmTeamKeyOf=name=>P2P_ORDER.find(k=>TEAMS[k]&&fmNamesOf(k).has(fmNK(name)));
 // "USC - 0 @ Colorado - 52", "Colorado 24 @ Texas Tech 13", "Buffs 20 vs Raiders 12"
-function fmScoreLine(t){const m=/^\s*(.+?)\s*[-–:]?\s*(\d{1,3})\s*(@|\bvs\.?|\bv\.?|\bat\b)\s*(.+?)\s*[-–:]?\s*(\d{1,3})(?![\d\/.])/i.exec(t);
+function fmScoreLine(t){// A score stands apart from the name ("49ers 12", "Broncos - 13"), so "49ers" is never team "4" with 9 points.
+  const m=/^\s*(.+?)(?:\s*[-–:]\s*|\s+)(\d{1,3})\s*(@|\bvs\.?|\bv\.?|\bat\b)\s*(.+?)(?:\s*[-–:]\s*|\s+)(\d{1,3})(?![\w\/.])/i.exec(t);
   return m?{a:m[1].trim(),as:m[2],b:m[4].trim(),bs:m[5],at:m[3]==='@'||/^at$/i.test(m[3])}:null}
 // Fills what follows from the film's Hub team: who "us" is in the score, division from its grade, and Scouting for
 // film from before its first filmed season (or titled "scout"). Runs on import and whenever the team, date or season changes.
