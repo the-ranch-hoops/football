@@ -198,7 +198,7 @@ function badges(){const p=H.teams.reduce((a,k)=>a+pendingN(k),0),c=hcUnread();se
   document.querySelectorAll('[data-v="chat"] .pb').forEach(b=>{b.textContent=c||'';b.hidden=!c})}
 
 /* ---------- frame ---------- */
-function frame(){document.body.insertAdjacentHTML('afterbegin',`<header class="top"><img class="lg" src="icon-192.png" alt=""><div><h1 class="d">Coaches’ Hub</h1><div class="who">P2P flag football · ${esc(P2P_SEASON)} · ${esc(myName())}</div></div>
+function frame(){document.body.insertAdjacentHTML('afterbegin',`<header class="top"><img class="lg" src="icon-192.png" alt=""><div><h1 class="d">Coaches’ Hub</h1><div class="who">P2P flag football · ${esc(P2P_SEASON)} · ${esc(myName())} <button class="upd" id="upd" title="Check for a newer version of the Hub">↻ Checking…</button></div></div>
    <nav class="nav" id="nav">${VIEWS.map(([v,n])=>`<button data-v="${v}">${n}<span class="pb" hidden></span></button>`).join('')}</nav></header>
    <div class="teams" id="teamTabs"></div>`);
   $('nav').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{H.view=b.dataset.v;LS.set('view',H.view);renderAll();window.scrollTo(0,0)})}
@@ -364,10 +364,26 @@ function hcDraw(force){if(H.view!=='chat'||!$('hcList'))return;const L=hcThreads
   if(kind==='g'){if(mx>(HC.seen[HC.sel]||0)){HC.seen[HC.sel]=mx;LS.set('hcseen',HC.seen);badges()}}
   else{const t=(HC.cdm[k]||[]).find(x=>x.id===fam);if(t&&t.last&&t.last.at>((t.readCoach||{})[H.me]||0))FB.fs.doc(`teams/${k}/coachdm/${fam}`).set({readCoach:{[H.me]:Date.now()}},{merge:true}).catch(()=>{})}}
 
+/* ---------- version check ----------
+   The ?v= on hub.js is the Hub's version. The live index.html is fetched past every cache and compared:
+   same = "Up to date", newer = "Update ready". Tapping reloads from a fresh URL so the new files load. */
+const HUB_V=((document.querySelector('script[src*="hub.js?v="]')||{}).src||'').split('v=')[1]||'';
+async function updCheck(){const b=$('upd');if(!b)return;
+  try{const h=await (await fetch('index.html?chk='+Date.now(),{cache:'no-store'})).text();const live=(/hub\.js\?v=([0-9a-z]+)/.exec(h)||[])[1]||'';
+    const t=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    if(live&&live!==HUB_V){b.className='upd new';b.textContent='⬆ Update ready: tap to load';b.title='A newer Hub is live'}
+    else{b.className='upd ok';b.textContent='✓ Up to date · '+t;b.title='Version '+HUB_V+'. Tap to reload anyway.'}}
+  catch(e){b.className='upd';b.textContent='↻ Refresh';b.title='Couldn’t check (offline?). Tap to reload.'}}
+function updGo(){const b=$('upd');if(b)b.textContent='Loading…';
+  const go=()=>location.replace(location.pathname+'?r='+Date.now()+location.hash);
+  (H.sw&&H.sw.update?H.sw.update().catch(()=>{}):Promise.resolve()).then(go,go)}
+function updStart(){if(!$('upd'))return;$('upd').onclick=updGo;updCheck();setInterval(updCheck,10*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()})}
+
 /* ---------- start ---------- */
 async function start(){if(!FB.ready){document.body.innerHTML='<div class="panel" style="margin:20px">Firebase isn’t set up.</div>';return}
   if('serviceWorker' in navigator){try{H.sw=await navigator.serviceWorker.register('sw.js')}catch(e){}}
   const {u,teams}=await coachGate();H.user=u;H.me=u.uid;H.teams=teams;if(!teams.includes(H.k))H.k=teams[0];
-  frame();banner();teams.forEach(subTeam);hcStart();renderAll();
+  frame();updStart();banner();teams.forEach(subTeam);hcStart();renderAll();
   FB.auth.onAuthStateChanged(x=>{if(!x)location.reload()})}
 window.addEventListener('DOMContentLoaded',start);
