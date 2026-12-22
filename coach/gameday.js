@@ -11,7 +11,7 @@ const OFFP=['X','L','C','Q','R','Y'],DEFP=['FS','SS','DEEP','DOG','BOWSER1','BOW
 const SIDE=6,QS=[1,2,3,4];
 const plab=s=>s.replace(/\d$/,'');
 const SITL={O:'OFF',D:'DEF',B:'BOTH',S:'SIT'};
-const GD={k:null,gid:null,doc:null,off:null,loaded:false,sheet:LS.get('gd.sheet','lineup'),rules:[]};
+const GD={pside:LS.get('gd.pside','O'),pform:'',pq:'',k:null,gid:null,doc:null,off:null,loaded:false,sheet:LS.get('gd.sheet','lineup'),rules:[]};
 
 /* ---------- game doc ---------- */
 function gdGames(k){return games(k).filter(g=>!g.cancelled)}
@@ -161,8 +161,8 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
     <div class="fields" style="margin-top:8px"><div class="f w2"><label for="gpOpp">About the opponent</label><textarea id="gpOpp" rows="2" placeholder="Fast QB who throws right; zone on 4th down…">${esc(plan.opp||'')}</textarea></div>
      <div class="f w2"><label for="gpKeys">Three keys</label><textarea id="gpKeys" rows="2" placeholder="One per line">${esc(plan.keys||'')}</textarea></div></div>
     <div class="btnrow"><button class="btn sm" id="gdNSave">Save notes</button><span class="small" id="gdNM"></span></div>
-    <h2 style="margin-top:14px">Plays to run <span class="r">diagrams print on the game plan</span></h2>
-    ${PB.length?['O','D'].map(sd=>{const L=PB.filter(p=>p.side===sd);return L.length?`<div class="side ${sd==='O'?'o':'d'}">${sd==='O'?'Offense':'Defense'}</div><div class="chips gdplays">${L.map(p=>`<button class="chip ${chosen.includes(p.id)?'on':''}" data-gpl="${esc(p.id)}">${esc(pbLabel(p))}</button>`).join('')}</div>`:''}).join('')
+    <h2 style="margin-top:14px">Plays to run <span class="r">${chosen.length?chosen.length+' picked · ':''}diagrams print on the game plan</span></h2>
+    ${PB.length?gdPlaysPicker(PB,chosen)
       :'<p class="small">No plays in the Playbook yet. Import or draw them on the <b>Playbook</b> tab.</p>'}</div></div>
    ${typeof scPanel==='function'?scPanel(k,g):''}
    <div class="panel"><h2>Who’s here <span class="r">${ids.length} of ${R.length}</span></h2>
@@ -210,6 +210,8 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   const dp=document.querySelector('.gdpos');if(dp)dp.ontoggle=()=>LS.set('gd.posOpen',dp.open);
   if(typeof scWire==='function')scWire();
   $('gdNSave').onclick=async()=>{await gdSave({gnote:$('gdNote').value,plan:Object.assign({},plan,{opp:$('gpOpp').value,keys:$('gpKeys').value})});$('gdNM').textContent=' Saved'};
+  on('[data-gps]',b=>{GD.pside=b.dataset.gps;LS.set('gd.pside',GD.pside);GD.pform='';renderAll()});
+  if($('gdPF')){$('gdPF').onchange=()=>{GD.pform=$('gdPF').value;gdPlaysFilter()};$('gdPQ').oninput=()=>{GD.pq=$('gdPQ').value;gdPlaysFilter()};gdPlaysFilter()}
   on('[data-gpl]',b=>{const id=b.dataset.gpl;const L=(d.plays||[]).slice();const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);gdSave({plays:L})});
   on('[data-sh]',b=>{GD.sheet=b.dataset.sh;LS.set('gd.sheet',GD.sheet);renderAll()});
   if($('gpPar'))$('gpPar').onchange=()=>gdSave({pnote:$('gpPar').value});
@@ -232,6 +234,16 @@ function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage')
 
 /* ---------- printouts ---------- */
 // Add a play from the team's Playbook to the game plan.
+// Plays to run: what's picked sits on top; the full list is a short scrolling box with Offense/Defense tabs,
+// a formation filter and search, so a 200-play book doesn't turn into a long page.
+function gdPlaysPicker(PB,chosen){const sd=GD.pside==='D'?'D':'O';const L=PB.filter(p=>p.side===sd);const forms=[...new Set(L.map(p=>pbForm(p.name)))].sort();
+  const pk=PB.filter(p=>chosen.includes(p.id));
+  return `<div class="gdpicked">${pk.length?['O','D'].map(x=>{const P=pk.filter(p=>p.side===x);return P.length?`<span class="small"><b>${x==='O'?'Offense':'Defense'}:</b></span>${P.map(p=>`<button class="chip on" data-gpl="${esc(p.id)}" title="Remove">${esc(pbLabel(p))} ✕</button>`).join('')}`:''}).join(''):'<span class="small">None picked yet. Tap plays below to add them.</span>'}</div>
+   <div class="gdpk"><div class="pvtabs">${['O','D'].map(x=>`<button data-gps="${x}" class="${x===sd?'on':''}">${x==='O'?'Offense':'Defense'} ${PB.filter(p=>p.side===x).length}</button>`).join('')}</div>
+    <select id="gdPF" aria-label="Formation"><option value="">All formations</option>${forms.map(f=>`<option ${GD.pform===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
+    <input id="gdPQ" placeholder="Search plays" value="${esc(GD.pq||'')}" aria-label="Search plays"></div>
+   <div class="gdplist">${L.map(p=>`<button class="chip ${chosen.includes(p.id)?'on':''}" data-gpl="${esc(p.id)}" data-f="${esc(pbForm(p.name))}" data-t="${esc((pbLabel(p)+' '+(p.tag||'')).toLowerCase())}">${esc(pbLabel(p))}</button>`).join('')}</div>`}
+function gdPlaysFilter(){const f=GD.pform||'',q=(GD.pq||'').trim().toLowerCase();let n=0;document.querySelectorAll('.gdplist [data-gpl]').forEach(b=>{const ok=(!f||b.dataset.f===f)&&(!q||b.dataset.t.includes(q));b.style.display=ok?'':'none';if(ok)n++})}
 function gpPick(k,side,ta){if(typeof pbPlays!=='function')return '';pbSub(k);const L=pbPlays(k).filter(p=>p.side===side);if(!L.length)return '';
   return `<select data-gpk="${ta}" aria-label="Add from playbook" style="margin-top:4px"><option value="">+ Add from playbook…</option>${L.map(p=>`<option value="${esc(pbLabel(p))}">${esc(pbLabel(p))}</option>`).join('')}</select>`}
 function printPage(title,css,body){const w=window.open('','_blank');if(!w){alert('Your browser blocked the new tab. Allow pop-ups for this site and try again.');return}

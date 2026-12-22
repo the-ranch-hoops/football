@@ -241,3 +241,7 @@ textarea.big{width:100%;min-height:88px}
 .pllib .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .plc{cursor:default}.plc .plsrc{position:absolute;top:6px;right:6px;font-size:10px;font-weight:800;background:var(--c1);color:#fff;border-radius:6px;padding:1px 6px;z-index:1}
 .plc .btnrow{margin-top:6px;justify-content:center}
+/* Game day: plays picker (picked on top, short scrolling list below) */
+.gdpicked{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+.gdpk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.gdpk .pvtabs{margin:0}.gdpk select,.gdpk input{flex:1;min-width:140px}
+.gdplist{display:flex;flex-wrap:wrap;gap:6px;max-height:230px;overflow-y:auto;padding:8px;border:1px solid var(--line);border-radius:10px;align-content:flex-start}
