@@ -8,7 +8,7 @@ self.P2P_TEAMS={
  fbears:{k:'fbears',path:'bears',short:'Bears',name:'Chicago Bears',grade:'1/2',label:'1/2 Flag Football',division:'1st & 2nd grade',
    c1:'#C83803',c2:'#0B162A',ink:'#C83803',on1:'#FFFFFF',coach:'Adam Alfaro / Brett Wininger',approver:'Coach Adam or Coach Brett'},
  fbuf34:{k:'fbuf34',path:'buffs34',short:'Buffaloes',name:'Colorado Buffaloes',grade:'3/4',label:'3/4 Flag Football',division:'3rd & 4th grade',
-   c1:'#CFB87C',c2:'#111111',ink:'#8B6F1E',on1:'#111111',coach:'Niko Sirios / Adam Alfaro (assistant)',approver:'Coach Niko'},
+   c1:'#CFB87C',c2:'#111111',ink:'#8B6F1E',on1:'#111111',coach:'Niko Sirios / Adam Alfaro',approver:'Coach Niko'},
  fbuf56:{k:'fbuf56',path:'buffs56',short:'Buffaloes',name:'Colorado Buffaloes',grade:'5/6',label:'5/6 Flag Football',division:'5th & 6th grade',
    c1:'#CFB87C',c2:'#111111',ink:'#8B6F1E',on1:'#111111',coach:'Kevin Mason / Niko Sirios',approver:'Coach Kevin or Coach Niko'},
  flong:{k:'flong',path:'longhorns',short:'Longhorns',name:'Texas Longhorns',grade:'3/4',girls:true,label:'3/4 Girls Flag Football',division:'3rd & 4th grade girls',
