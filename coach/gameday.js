@@ -161,6 +161,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
     <h2 style="margin-top:14px">Plays to run <span class="r">diagrams print on the game plan</span></h2>
     ${PB.length?['O','D'].map(sd=>{const L=PB.filter(p=>p.side===sd);return L.length?`<div class="side ${sd==='O'?'o':'d'}">${sd==='O'?'Offense':'Defense'}</div><div class="chips gdplays">${L.map(p=>`<button class="chip ${chosen.includes(p.id)?'on':''}" data-gpl="${esc(p.id)}">${esc(pbLabel(p))}</button>`).join('')}</div>`:''}).join('')
       :'<p class="small">No plays in the Playbook yet. Import or draw them on the <b>Playbook</b> tab.</p>'}</div></div>
+   ${typeof scPanel==='function'?scPanel(k,g):''}
    <div class="panel"><h2>Who’s here <span class="r">${ids.length} of ${R.length}</span></h2>
     <div class="att">${R.map(p=>{const x=rsvpFind(M,p.n);return `<button class="${out.includes(p.id)?'out':''}" data-att="${esc(p.id)}">${p.num?'#'+esc(p.num)+' ':''}${esc(p.n)}${x?`<span class="r">${x.s==='y'?'✔':x.s==='m'?'?':'✕'}</span>`:''}</button>`}).join('')}</div>
     <p class="small">${sample?'Tap a name to mark them out or back in.':Array.isArray(d.absent)?'Tap a name to mark them out or back in.':'Started from parents’ RSVPs (✕ = can’t go). Tap a name to change.'}</p></div>
@@ -204,6 +205,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
     const was=p2[q][s];const other=Object.keys(p2[q]).find(x=>x!==s&&p2[q][x]===v&&(OFFP.includes(x)===OFFP.includes(s)));if(other){if(was)p2[q][other]=was;else delete p2[q][other]}
     if(v)p2[q][s]=v;else delete p2[q][s];gdSave({pos:p2})});
   const dp=document.querySelector('.gdpos');if(dp)dp.ontoggle=()=>LS.set('gd.posOpen',dp.open);
+  if(typeof scWire==='function')scWire();
   $('gdNSave').onclick=async()=>{await gdSave({gnote:$('gdNote').value,plan:Object.assign({},plan,{opp:$('gpOpp').value,keys:$('gpKeys').value})});$('gdNM').textContent=' Saved'};
   on('[data-gpl]',b=>{const id=b.dataset.gpl;const L=(d.plays||[]).slice();const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);gdSave({plays:L})});
   on('[data-sh]',b=>{GD.sheet=b.dataset.sh;LS.set('gd.sheet',GD.sheet);renderAll()});
@@ -273,14 +275,14 @@ function planSheet(k,g,ids,sit,pos,d){const {t,opp,date,start,field}=gHead(k,g);
   return {title:`Game plan ${t.short} ${t.grade} vs ${opp}`,w:816,css:`h1{font-size:22px;margin:0}.sub{color:#444;font-size:13px;margin-bottom:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     .ch{width:100%;border-collapse:collapse;font-size:13px}.ch th,.ch td{border:1px solid #333;padding:4px;text-align:center}.ch th{background:#eee}.ch td.p{font-weight:900;background:#f6f6f6}
     .sit{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}.sit td,.sit th{border:1px solid #333;padding:4px}.bx{border:1px solid #333;border-radius:6px;padding:6px 10px;margin-top:8px}.bx h3{margin:0;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
-    .bx ul{margin:4px 0 2px 18px;padding:0;font-size:13px}.blank{height:40px}.pls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}.pl{font-size:10px;text-align:center;break-inside:avoid}.pl b{display:block;margin-top:2px}`,
+    .bx ul{margin:4px 0 2px 18px;padding:0;font-size:13px}.blank{height:40px}.pls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}.pl{font-size:10px;text-align:center;break-inside:avoid}.pl b{display:block;margin-top:2px}${typeof SC_SHEETCSS!=='undefined'?SC_SHEETCSS:''}`,
     body:`<h1>${esc(t.short)} ${esc(t.grade)} ${g.ha==='AWAY'?'@':'vs'} ${esc(opp)}</h1><div class="sub">${esc(date)} · starts ${esc(start)}${field?' · Field '+esc(field):''} · ${ids.length} players</div>
      <div class="two">${chart(OFFP,'Offense')}${chart(DEFP,'Defense')}</div>
      <table class="sit"><tr><th>Sitting</th>${QS.map(q=>`<th>Q${q}</th>`).join('')}</tr><tr><td></td>${sits}</tr></table>
      <div class="two">${box('Three keys',lines(plan.keys))}${box('About them',lines(plan.opp))}</div>
      <div class="bx"><h3>Offense: plays to run</h3>${plays('O')||(offL.length?'':'<div class="blank"></div>')}${offL.length?'<ul>'+offL.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}</div>
      <div class="bx"><h3>Defense</h3>${plays('D')||(defL.length?'':'<div class="blank"></div>')}${defL.length?'<ul>'+defL.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':''}</div>
-     ${box('Coach’s notes',lines(d.gnote))}`}}
+     ${box('Coach’s notes',lines(d.gnote))}${typeof scSheetHtml==='function'?scSheetHtml(k,g):''}`}}
 // Stat sheet for the sideline: who played which quarters, then tallies for touchdowns, extra points, catches, flag pulls, interceptions and sacks.
 function statSheet(k,g,ids,sit){const {t,opp,date,start,field}=gHead(k,g);
   const R=gdR(k).filter(p=>ids.includes(p.id)).sort((a,b)=>(+a.num||99)-(+b.num||99)||a.n.localeCompare(b.n));
