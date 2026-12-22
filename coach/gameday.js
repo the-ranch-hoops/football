@@ -20,7 +20,7 @@ function gdMigPos(pos){const o={};Object.keys(pos||{}).forEach(q=>{const P=Objec
 const SIDE=6,QS=[1,2,3,4];
 const plab=s=>s.replace(/\d$/,'');
 const SITL={O:'OFF',D:'DEF',B:'BOTH',S:'SIT'};
-const GD={pop:null,pside:LS.get('gd.pside','O'),pform:'',pq:'',k:null,gid:null,doc:null,off:null,loaded:false,sheet:LS.get('gd.sheet','lineup'),rules:[]};
+const GD={defTried:{},pop:null,pside:LS.get('gd.pside','O'),pform:'',pq:'',k:null,gid:null,doc:null,off:null,loaded:false,sheet:LS.get('gd.sheet','lineup'),rules:[]};
 
 /* ---------- game doc ---------- */
 function gdGames(k){return games(k).filter(g=>!g.cancelled)}
@@ -151,6 +151,8 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   const NR=noteRules(k);GD.rules=NR.rules;
   const sit=d.sit||{},pos=gdMigPos(d.pos||{}),dlab=d.dlab||{},P=problems(k,ids,sit,pos),nm=id=>(R.find(p=>p.id===id)||{n:'?'}).n,num=id=>(R.find(p=>p.id===id)||{}).num||'';
   const M=sample?{}:rsvpMerged(k,'g_'+g.id);const has=Object.keys(sit).some(id=>ids.includes(id));
+  const DEFL=(H.rules[k]||{}).lineup||null;
+  if(!has&&DEFL&&!d.nodef&&!GD.defTried[g.id]){GD.defTried[g.id]=1;gdSave(gdFromDefault(k,DEFL,ids));return}
   const N=ids.length,hiS=Math.ceil(QS.reduce((a,q)=>a+sitQuota(N)[q],0)/Math.max(1,N));
   const badCell=(id,q)=>{const s=sit[id]||{};const n=QS.filter(x=>s[x]==='S').length;return s[q]==='S'&&((q===1&&allPlay(N)&&N<=2*SIDE)||n>hiS)};
   const offOf=(id,q)=>OFFP.find(s=>(pos[q]||{})[s]===id)||'',defOf=(id,q)=>DEFP.find(s=>(pos[q]||{})[s]===id)||'';
@@ -181,6 +183,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
    <div class="panel"><h2>Rotation <span class="r">P2P substitution rules · ${N} here</span></h2>
     <div class="rotb"><div><b>Rotation builder</b> <span class="small">— every quarter follows the P2P sub rules and your notes</span></div>
      <div class="btnrow"><button class="btn dk sm" id="gdAuto">⭐ ${has?'Rebuild rotation':'Build rotation'}</button><button class="btn dk sm" id="gdShuf" ${has?'':'disabled'}>🎲 Shuffle</button><button class="btn ghost sm" id="gdFill" ${has?'':'disabled'}>Fill empty spots</button><button class="btn ghost sm" id="gdClr" ${has?'':'disabled'}>Clear</button></div>
+     <div class="btnrow gddef"><button class="btn ghost sm" id="gdDefSave" ${has?'':'disabled'}>📌 Set as our default lineup</button>${DEFL?`<button class="btn ghost sm" id="gdDefUse">↺ Start over from the default</button><span class="small">${d.fromDef?'This game started from your default lineup. ':''}Default saved ${esc(fmtD(DEFL.at||''))}${DEFL.n?' · '+DEFL.n+' players':''}.</span>`:'<span class="small">Like this lineup? Set it as the default and every new game starts from it.</span>'}</div>
      <div class="small">${esc(subRule(N))}</div>
      ${NR.list.length?`<div class="small gdnr"><b>Following your notes:</b> ${NR.rules.map(r=>esc(ruleText(k,r))).join(' · ')}</div>`:'<div class="small gdnr">Individual direction goes in the notes: write “Brody never plays C” in the game notes or a work-on note and the builder follows it.</div>'}</div>
     ${N?`<div class="scroll"><table class="grid rotg"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}${q===1&&allPlay(N)?'<div class="small">All play</div>':''}</th>`).join('')}<th>Sits</th></tr></thead><tbody>
@@ -188,8 +191,8 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
        return `<td><button class="cell ${v||''} ${o?'pc':''} ${badCell(id,q)?'bad':''} ${GD.pop&&GD.pop.id===id&&GD.pop.q===q?'sel':''}" style="${st}" data-sit="${esc(id)}" data-q="${q}" aria-label="${esc(nm(id))} quarter ${q}">${ps?esc(ps):cellLbl(v,q,N)}${ap&&v!=='S'?`<small>${esc(cellLbl(v,q,N))}</small>`:''}</button></td>`}).join('')}<td class="sc">${QS.filter(q=>(sit[id]||{})[q]==='S').length}</td></tr>`).join('')}</tbody>
      <tfoot><tr><td>Offense</td>${QS.map(q=>{const n=onSide(sit,ids,q,'O').length;return `<td class="${n!==SIDE?'badc':''}">${n}/${SIDE}</td>`}).join('')}<td></td></tr><tr><td>Defense</td>${QS.map(q=>{const n=onSide(sit,ids,q,'D').length;return `<td class="${n!==SIDE?'badc':''}">${n}/${SIDE}</td>`}).join('')}<td></td></tr></tfoot></table></div>
      <div class="legend"><span>Offense: ${OFFP.map(x=>`<i style="background:${POSCOL[x]}"></i>${x}`).join(' ')}</span><span><i style="background:var(--both)"></i>IN, no spot yet</span>${allPlay(N)?'<span><i style="background:var(--def)"></i>Q1 DEF only</span>':''}<span><i style="background:var(--sit)"></i>OUT</span><span>Tap a box to pick positions or sit a player.</span></div>`:'<p class="small">Nobody marked here.</p>'}
-    ${has?`<details class="gdpos" ${LS.get('gd.posOpen',false)?'open':''}><summary>Positions by quarter <span class="small">(pick who plays where)</span></summary><div class="g2">
-     ${[['O',OFFP,'Offense'],['D',DEFP,'Defense']].map(([side,slots,lab])=>`<div><div class="side ${side==='O'?'o':'d'}">${lab}</div><div class="scroll"><table class="pos"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}</th>`).join('')}</tr></thead><tbody>
+    ${has?`<details class="gdpos" ${LS.get('gd.posOpen',false)?'open':''}><summary>Offense by quarter <span class="small">(pick who plays where)</span></summary><div class="g2">
+     ${[['O',OFFP,'Offense']].map(([side,slots,lab])=>`<div><div class="side ${side==='O'?'o':'d'}">${lab} <span class="small">(defense spots are picked by tapping a box above)</span></div><div class="scroll"><table class="pos"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}</th>`).join('')}</tr></thead><tbody>
        ${slots.map(s=>`<tr><td class="ph">${plab(s)}</td>${QS.map(q=>{const pl=onSide(sit,ids,q,side),v=((pos[q]||{})[s])||'';const bad=v&&(!pl.includes(v)||!canPlay(k,v,s,side));
          return `<td><select data-pos="${s}" data-q="${q}" data-side="${side}" class="${bad?'bad':''} ${v?'':'empty'}" aria-label="Q${q} ${plab(s)}"><option value="">—</option>${pl.map(id=>`<option value="${esc(id)}" ${id===v?'selected':''}>${esc(first(nm(id)))}${canPlay(k,id,s,side)?'':' ⚠'}</option>`).join('')}</select></td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('')}</div></details>
      ${P.hard.length||P.soft.length?`<div class="viol"><b>Rule check:</b><br>${P.hard.map(x=>'⚠ '+esc(x)).concat(P.soft.map(x=>'• '+esc(x))).join('<br>')}</div>`:'<div class="viol ok">✔ 6 a side every quarter, sits follow the P2P sub rules, every position filled, your notes followed.</div>'}`:''}</div>
@@ -206,10 +209,13 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   on('[data-att]',b=>{const id=b.dataset.att;const a=gdAbsent(k,g).slice();const i=a.indexOf(id);if(i>=0)a.splice(i,1);else a.push(id);
     const s=Object.assign({},sit);const p2=JSON.parse(JSON.stringify(pos));if(i<0){delete s[id];QS.forEach(q=>Object.keys(p2[q]||{}).forEach(x=>{if(p2[q][x]===id)delete p2[q][x]}))}
     gdSave({absent:a,sit:s,pos:p2})});
-  const build=()=>{const b=autoAll(k,ids);GD.pop=null;gdSave({sit:b.sit,pos:b.pos,dlab:{},absent:gdAbsent(k,g)})};
+  const build=()=>{const b=autoAll(k,ids);GD.pop=null;gdSave({sit:b.sit,pos:b.pos,dlab:{},fromDef:false,absent:gdAbsent(k,g)})};
+  $('gdDefSave').onclick=async()=>{if(DEFL&&!sure($('gdDefSave')))return;const keep=x=>JSON.parse(JSON.stringify(x||{}));
+    await saveHub(k,'rules',Object.assign({},H.rules[k]||{},{lineup:{sit:keep(sit),pos:keep(pos),dlab:keep(dlab),n:ids.length,at:ymd(new Date())}}));toast('Saved. New games start from this lineup.')};
+  if($('gdDefUse'))$('gdDefUse').onclick=()=>{if(has&&!sure($('gdDefUse')))return;GD.pop=null;gdSave(gdFromDefault(k,DEFL,ids))};
   $('gdAuto').onclick=()=>{if(has&&!sure($('gdAuto')))return;build()};
   $('gdShuf').onclick=build;
-  $('gdClr').onclick=()=>{if(!sure($('gdClr')))return;GD.pop=null;gdSave({sit:{},pos:{},dlab:{}})};
+  $('gdClr').onclick=()=>{if(!sure($('gdClr')))return;GD.pop=null;gdSave({sit:{},pos:{},dlab:{},nodef:true,fromDef:false})};
   $('gdFill').onclick=()=>gdSave({pos:fillAll(k,sit,ids,pos,rng(Date.now()),false)});
   on('[data-sit]',b=>{const id=b.dataset.sit,q=+b.dataset.q;GD.pop=GD.pop&&GD.pop.id===id&&GD.pop.q===q?null:{id,q};document.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));if(GD.pop)b.classList.add('sel');gdPop(k,g,ids,sit,pos,dlab,nm)});
   gdPop(k,g,ids,sit,pos,dlab,nm);
@@ -243,19 +249,31 @@ function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage')
 
 /* ---------- printouts ---------- */
 // Add a play from the team's Playbook to the game plan.
+/* The default lineup (teams/<k>/hub/rules → lineup): sits, positions and defense labels by player.
+   A new game starts from it. Players who aren't here drop out and the empty spots are filled the usual way;
+   the rule check below the grid says if the sits need a tweak. */
+function gdFromDefault(k,L,ids){const cp=x=>JSON.parse(JSON.stringify(x||{}));const sit={},pos={},dl={};
+  ids.forEach(id=>{if((L.sit||{})[id])sit[id]=cp(L.sit[id])});
+  QS.forEach(q=>{pos[q]={};Object.entries((L.pos||{})[q]||{}).forEach(([sl,id])=>{if(ids.includes(id)&&sit[id])pos[q][sl]=id});
+    dl[q]={};Object.entries((L.dlab||{})[q]||{}).forEach(([id,v])=>{if(ids.includes(id))dl[q][id]=v})});
+  // anyone new to the team gets a fresh line: in every quarter, then the fill sorts out positions
+  ids.forEach(id=>{if(!sit[id]){sit[id]={};QS.forEach(q=>sit[id][q]=q===1&&allPlay(ids.length)?'B':'B')}});
+  const full=fillAll(k,sit,ids,pos,rng(Date.now()),false);
+  return {sit,pos:full,dlab:dl,fromDef:true,nodef:false}}
 /* Tap a rotation box: a small card to sit the player or pick positions.
    Offense letters swap with whoever had them; defense picks CB, S, DOG or BOWSER (or a write-in) for that quarter. */
 function gdPop(k,g,ids,sit,pos,dlab,nm){const old=document.getElementById('gdPop');if(old)old.remove();const P=GD.pop;if(!P)return;
   const cell=document.querySelector(`[data-sit="${CSS.escape(P.id)}"][data-q="${P.q}"]`);if(!cell){GD.pop=null;return}
   const N=ids.length,q=P.q,id=P.id,v=(sit[id]||{})[q]||'',Pq=pos[q]||{};const ap=q===1&&allPlay(N);
   const st=ap?[['O','OFF only'],['D','DEF only'],['B','BOTH']]:[['B','IN'],['S','OUT']];
-  const o=OFFP.find(s=>Pq[s]===id),df=DEFP.find(s=>Pq[s]===id),wl=(dlab[q]||{})[id]||'';
+  const o=OFFP.find(s=>Pq[s]===id),df=DEFP.find(s=>Pq[s]===id);const dcur=df?(((dlab[q]||{})[id])||plab(df)):'';const wl=dcur&&!DEFCH.includes(dcur)?dcur:'';
+  const dlOf=x=>{const s2=DEFP.find(z=>Pq[z]===x);return s2?(((dlab[q]||{})[x])||plab(s2)):''};
   const onO=v==='O'||v==='B',onD=v==='D'||v==='B';
   const el=document.createElement('div');el.id='gdPop';el.className='gdpop';
   el.innerHTML=`<div class="gph"><b>${esc(nm(id))}</b> · Q${q}<button class="x" id="gpX" aria-label="Close">✕</button></div>
    <div class="gpr">${st.map(([c,l])=>`<button data-pst="${c}" class="${v===c?'on':''}">${l}</button>`).join('')}</div>
    ${onO?`<div class="gpl">Offense</div><div class="gpr">${OFFP.map(x=>{const h=Pq[x]&&Pq[x]!==id?first(nm(Pq[x])):'';return `<button data-pof="${x}" class="pl ${o===x?'on':''}" style="--pc:${POSCOL[x]};--pt:${x==='Y'?'#111':'#fff'}" title="${h?esc(h)+' has it; tap to swap':''}">${x}${h?`<small>${esc(h)}</small>`:''}</button>`}).join('')}</div>`:''}
-   ${onD?`<div class="gpl">Defense</div><div class="gpr">${DEFCH.map(x=>{const on=df&&!wl&&plab(df)===x;const h=DEFP.filter(s=>plab(s)===x&&Pq[s]&&Pq[s]!==id).map(s=>first(nm(Pq[s])));return `<button data-pdf="${x}" class="pl ${on?'on':''}" style="--pc:${DEFCOL[x]};--pt:${DEFTXT[x]||'#fff'}">${x}${h.length?`<small>${esc(h.join(', '))}</small>`:''}</button>`}).join('')}</div>
+   ${onD?`<div class="gpl">Defense</div><div class="gpr">${DEFCH.map(x=>{const on=dcur===x;const h=DEFP.map(s=>Pq[s]).filter(z=>z&&z!==id&&dlOf(z)===x).map(z=>first(nm(z)));return `<button data-pdf="${x}" class="pl ${on?'on':''}" style="--pc:${DEFCOL[x]};--pt:${DEFTXT[x]||'#fff'}">${x}${h.length?`<small>${esc(h.join(', '))}</small>`:''}</button>`}).join('')}</div>
     <div class="gpr gpw"><input id="gpWr" placeholder="Write in (Robber, Spy…)" value="${esc(wl)}" maxlength="14" aria-label="Write-in defense position"><button id="gpWrB" class="pl ${wl?'on':''}" style="--pc:${DEFCOL.WILD};--pt:#fff">${wl?'Saved':'Use'}</button></div>`:''}`;
   document.body.appendChild(el);
   const r=cell.getBoundingClientRect(),w=Math.min(330,innerWidth-16);el.style.width=w+'px';
@@ -271,8 +289,10 @@ function gdPop(k,g,ids,sit,pos,dlab,nm){const old=document.getElementById('gdPop
     const dl=cp(dlab);if(!(nx==='D'||nx==='B')&&dl[q])delete dl[q][id];if(nx==='S')GD.pop=null;gdSave({sit:s,pos:p2,dlab:dl,absent:gdAbsent(k,g)})});
   const put=(p2,slot,from)=>{const h=p2[q][slot];p2[q][slot]=id;if(from&&from!==slot){if(h)p2[q][from]=h;else delete p2[q][from]}};
   el.querySelectorAll('[data-pof]').forEach(b=>b.onclick=()=>{const p2=cp(pos);p2[q]=p2[q]||{};put(p2,b.dataset.pof,o);gdSave({pos:p2})});
-  el.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>{const x=b.dataset.pdf;const p2=cp(pos);p2[q]=p2[q]||{};const dl=cp(dlab);if(dl[q])delete dl[q][id];
-    if(!(df&&plab(df)===x)){const ss=DEFP.filter(s=>plab(s)===x);put(p2,ss.find(s=>!p2[q][s])||ss[0],df)}gdSave({pos:p2,dlab:dl})});
+  // Defense: as many players as you like can share a spot (all six at CB is fine); picking one never moves anyone else.
+  el.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>{const x=b.dataset.pdf;const p2=cp(pos);p2[q]=p2[q]||{};const dl=cp(dlab);dl[q]=dl[q]||{};
+    let sl=df;if(!sl){sl=DEFP.find(s=>!p2[q][s]);if(!sl)return;p2[q][sl]=id}
+    if(plab(sl)===x)delete dl[q][id];else dl[q][id]=x;gdSave({pos:p2,dlab:dl})});
   const wr=el.querySelector('#gpWr');if(wr){const go=()=>{const t=wr.value.trim().toUpperCase();const dl=cp(dlab);dl[q]=dl[q]||{};const p2=cp(pos);p2[q]=p2[q]||{};
       if(t){dl[q][id]=t;if(!df){const f=DEFP.find(s=>!p2[q][s]);if(f)p2[q][f]=id}}else delete dl[q][id];gdSave({pos:p2,dlab:dl})};
     el.querySelector('#gpWrB').onclick=go;wr.onkeydown=e=>{if(e.key==='Enter')go()};wr.oninput=()=>{const b=el.querySelector('#gpWrB');b.textContent='Use';b.classList.remove('on')}}
