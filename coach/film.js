@@ -33,7 +33,8 @@ function fmNamesOf(k){const t=TEAMS[k],n=new Set([t.name,t.short,t.name.split(' 
 function fmOurNames(P){const n=new Set();(P&&TEAMS[P.fb]?[P.fb]:P2P_ORDER.filter(k=>TEAMS[k])).forEach(k=>fmNamesOf(k).forEach(x=>n.add(x)));return n}
 const fmTeamKeyOf=name=>P2P_ORDER.find(k=>TEAMS[k]&&fmNamesOf(k).has(fmNK(name)));
 // "USC - 0 @ Colorado - 52", "Colorado 24 @ Texas Tech 13", "Buffs 20 vs Raiders 12"
-function fmScoreLine(t){const m=/^\s*(.+?)\s*[-–:]?\s*(\d{1,3})\s*(@|\bvs\.?|\bv\.?|\bat\b)\s*(.+?)\s*[-–:]?\s*(\d{1,3})(?![\d\/.])/i.exec(t);
+function fmScoreLine(t){// A score stands apart from the name ("49ers 12", "Broncos - 13"), so "49ers" is never team "4" with 9 points.
+  const m=/^\s*(.+?)(?:\s*[-–:]\s*|\s+)(\d{1,3})\s*(@|\bvs\.?|\bv\.?|\bat\b)\s*(.+?)(?:\s*[-–:]\s*|\s+)(\d{1,3})(?![\w\/.])/i.exec(t);
   return m?{a:m[1].trim(),as:m[2],b:m[4].trim(),bs:m[5],at:m[3]==='@'||/^at$/i.test(m[3])}:null}
 // Fills what follows from the film's Hub team: who "us" is in the score, division from its grade, and Scouting for
 // film from before its first filmed season (or titled "scout"). Runs on import and whenever the team, date or season changes.
@@ -106,6 +107,11 @@ function FM_CFG(){const c=(FM.list||[]).find(x=>x.id==='_cfg')||{};const teams=O
 function fmTeamOfPl(pl,title){const c=FM_CFG();if(pl&&c.pls[pl]!=null)return c.pls[pl];const t=`${pl||''} ${title||''}`;
   const p=c.legacy.find(p=>p.n&&p.fb&&new RegExp('\\b'+p.n.replace(/[^\w ]/g,'')+'\\b','i').test(t));return p?p.fb:''}
 function fmTeamCfg(k){if(!k||!TEAMS[k])return null;const t=FM_CFG().teams[k]||{};return {fb:k,grade:t.grade??'',first:t.first||''}}
+// Captions off by default: YouTube can still switch them on from the viewer's own settings once a video starts,
+// so the player is told to drop them a few times over the first seconds. The CC button still brings them back.
+function fmNoCC(f){const send=()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unloadModule',args:['captions']}),'*');
+    f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unloadModule',args:['cc']}),'*')}catch(e){}};
+  f.addEventListener('load',()=>{try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:'fmIfr'}),'*')}catch(e){}[600,1500,3000,6000,10000].forEach(t=>setTimeout(send,t))})}
 function fmVids(){return (FM.list||[]).filter(x=>x.id!=='_cfg'&&x.yt)}
 const fmResTag=v=>{const r=fmResult(v);return r?` <span class="tagx ${r[0]==='W'?'fmw':r[0]==='L'?'fml':'fmtie'}">${r}</span>`:''};
 function fmResult(v){if(v.us===''||v.us==null||v.them===''||v.them==null)return '';const a=+v.us,b=+v.them;return `${a>b?'W':a<b?'L':'T'} ${a}-${b}`}
@@ -137,7 +143,7 @@ RENDER.film=function(){fmSub();
      <div class="chips" style="margin-top:6px">${FM_CATS.map(([v,l])=>`<button class="chip ${FM.sport===v?'on':''}" data-fs="${v}">${l} <span class="small">${VT.filter(FM_CATS.find(c=>c[0]===v)[2]).length}</span></button>`).join('')}
       <select id="fmSeason" aria-label="Season"><option value="">Every season</option>${seasons.map(s=>`<option ${FM.season===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
      ${H.admin?`<div class="btnrow"><button class="btn sm" id="fmAdd">+ Add links</button><button class="btn ghost sm" id="fmImp">⬇ Import from YouTube</button><button class="btn ghost sm" id="fmCfg" title="Which team each playlist belongs to, and each team's grade and first season">⚙ Setup</button><button class="btn ghost sm" id="fmRe" title="Read every video's title and description from YouTube again: opponent, score, date, round, division and type">↻ Re-read from YouTube</button>${FM.msg?`<span class="small">${esc(FM.msg)}</span>`:''}</div>`:''}</div>
-   ${playing?`<div class="panel fmplay"><div class="fmv"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(playing.yt)}?autoplay=1&rel=0" title="${esc(playing.title||'Game film')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+   ${playing?`<div class="panel fmplay"><div class="fmv"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(playing.yt)}?autoplay=1&rel=0&cc_load_policy=0&enablejsapi=1&playsinline=1" id="fmIfr" title="${esc(playing.title||'Game film')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
      <div class="btnrow"><b>${esc(playing.opp?'vs '+playing.opp:playing.title||'')}</b><span class="small">${esc(fmLabel(playing))}${playing.date?' · '+esc(fmtD(playing.date)):''}${fmResult(playing)?' · '+fmResult(playing):''}</span><a class="btn ghost sm" href="https://youtu.be/${encodeURIComponent(playing.yt)}" target="_blank" rel="noopener">Open in YouTube</a><button class="btn ghost sm" id="fmClose">Close</button></div></div>`:''}
    ${opp.length>1?`<div class="panel"><h2>History vs ${esc(FM.q)} <span class="r">${opp.length} games</span></h2>${opp.map(v=>`<div class="fmh"><button class="btn ghost sm" data-fplay="${esc(v.id)}">▶</button><span><b>${esc(v.season||'')}</b> ${esc([v.div,v.team].filter(Boolean).join(' '))} vs <b>${esc(v.opp)}</b>${v.oppCoach?` (coach ${esc(v.oppCoach)})`:''}</span><span class="small">${v.date?esc(fmtD(v.date)):''} ${fmResult(v)}</span></div>`).join('')}</div>`:''}
    <div class="panel">${L.length?L.map(v=>{const hd=v.season!==last?`<h3 class="pbg">${esc(v.season||'No season yet')}</h3>`:'';last=v.season;const sc=v.kind==='scout';
@@ -150,6 +156,7 @@ RENDER.film=function(){fmSub();
    ${FM.edit?'<div id="fmEd"></div>':''}`;
   const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
   on('[data-fs]',b=>{FM.sport=b.dataset.fs;LS.set('fm.sport',FM.sport);renderAll()});
+  if($('fmIfr'))fmNoCC($('fmIfr'));
   if($('fmAll'))$('fmAll').onclick=()=>{FM.all=true;FM.none=false;renderAll()};
   if($('fmNone'))$('fmNone').onclick=()=>{FM.none=true;renderAll()};
   on('[data-ft]',b=>{FM.all=false;FM.none=false;H.k=b.dataset.ft;LS.set('cur',H.k);renderAll()});
