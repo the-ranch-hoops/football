@@ -10,6 +10,9 @@
 const OFFP=['X','L','C','Q','R','Y'],DEFP=['CB1','CB2','S','DOG','BOWSER1','BOWSER2'],ALLP=['X','L','C','Q','R','Y','CB','S','DOG','BOWSER'];
 // Defense the coach can pick in the rotation grid; anything else is a write-in label (d.dlab[q][id]) on the player's spot.
 const DEFCH=['CB','S','DOG','BOWSER'];
+// Defense colors: corners split yellow/orange, safety blue, Dog red, Bowser gray, and a wildcard (purple) for write-ins.
+const DEFCOL={CB:'linear-gradient(135deg,#E1C501 0 50%,#FF7A00 50% 100%)',S:'#0273CF',DOG:'#E50101',BOWSER:'#4D4D4D',WILD:'#8E24AA'};
+const DEFTXT={CB:'#111'};
 // Offense boxes take the letter colors from the playbook diagrams.
 const POSCOL={X:'#FF7A00',L:'#0273CF',C:'#4D4D4D',Q:'#E50101',R:'#00746B',Y:'#E1C501'};
 // Games saved before the switch to CB / S: FS becomes S, SS and DEEP become the corners.
@@ -252,8 +255,8 @@ function gdPop(k,g,ids,sit,pos,dlab,nm){const old=document.getElementById('gdPop
   el.innerHTML=`<div class="gph"><b>${esc(nm(id))}</b> · Q${q}<button class="x" id="gpX" aria-label="Close">✕</button></div>
    <div class="gpr">${st.map(([c,l])=>`<button data-pst="${c}" class="${v===c?'on':''}">${l}</button>`).join('')}</div>
    ${onO?`<div class="gpl">Offense</div><div class="gpr">${OFFP.map(x=>{const h=Pq[x]&&Pq[x]!==id?first(nm(Pq[x])):'';return `<button data-pof="${x}" class="pl ${o===x?'on':''}" style="--pc:${POSCOL[x]};--pt:${x==='Y'?'#111':'#fff'}" title="${h?esc(h)+' has it; tap to swap':''}">${x}${h?`<small>${esc(h)}</small>`:''}</button>`}).join('')}</div>`:''}
-   ${onD?`<div class="gpl">Defense</div><div class="gpr">${DEFCH.map(x=>{const on=df&&!wl&&plab(df)===x;const h=DEFP.filter(s=>plab(s)===x&&Pq[s]&&Pq[s]!==id).map(s=>first(nm(Pq[s])));return `<button data-pdf="${x}" class="${on?'on':''}">${x}${h.length?`<small>${esc(h.join(', '))}</small>`:''}</button>`}).join('')}</div>
-    <div class="gpr gpw"><input id="gpWr" placeholder="Write in (Robber, Spy…)" value="${esc(wl)}" maxlength="14" aria-label="Write-in defense position"><button id="gpWrB" class="${wl?'on':''}">${wl?'Saved':'Use'}</button></div>`:''}`;
+   ${onD?`<div class="gpl">Defense</div><div class="gpr">${DEFCH.map(x=>{const on=df&&!wl&&plab(df)===x;const h=DEFP.filter(s=>plab(s)===x&&Pq[s]&&Pq[s]!==id).map(s=>first(nm(Pq[s])));return `<button data-pdf="${x}" class="pl ${on?'on':''}" style="--pc:${DEFCOL[x]};--pt:${DEFTXT[x]||'#fff'}">${x}${h.length?`<small>${esc(h.join(', '))}</small>`:''}</button>`}).join('')}</div>
+    <div class="gpr gpw"><input id="gpWr" placeholder="Write in (Robber, Spy…)" value="${esc(wl)}" maxlength="14" aria-label="Write-in defense position"><button id="gpWrB" class="pl ${wl?'on':''}" style="--pc:${DEFCOL.WILD};--pt:#fff">${wl?'Saved':'Use'}</button></div>`:''}`;
   document.body.appendChild(el);
   const r=cell.getBoundingClientRect(),w=Math.min(330,innerWidth-16);el.style.width=w+'px';
   let left=r.left+r.width/2-w/2+scrollX;left=Math.max(scrollX+8,Math.min(left,scrollX+innerWidth-w-8));
