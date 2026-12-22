@@ -197,3 +197,6 @@ textarea.big{min-height:110px}
 .fmsc td{background:#f6f1e7}.fmsct{background:#5b4a2e;color:#fff}
 .fmast{background:#1f4e8c;color:#fff}
 .tagx.fmw{color:#1f7a3a}.tagx.fml{color:var(--bad)}.tagx.fmtie{color:#6b6b6b}
+/* Version check under the title */
+.top .upd{margin-left:6px;font:inherit;font-size:12px;font-weight:700;border:1px solid #3a423a;background:transparent;color:#b8bdb5;border-radius:999px;padding:2px 10px;cursor:pointer}
+.top .upd.ok{color:#9fe0a8;border-color:#2f5a37}.top .upd.new{color:#101410;background:#f5b041;border-color:#f5b041}
