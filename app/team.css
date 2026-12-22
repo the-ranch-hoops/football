@@ -156,3 +156,6 @@ body:before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-
 .ic{width:1.35em;height:1.35em;vertical-align:-.32em;object-fit:contain;display:inline-block}.gic{width:30px;height:30px;object-fit:contain;display:block}
 
 .top .rf{margin-left:auto}
+/* Opponent logo outline: follows the phone's light/dark setting. */
+img[src*="/logos/teams/"]{filter:drop-shadow(0 0 .7px rgba(20,24,20,.9)) drop-shadow(0 0 .7px rgba(20,24,20,.9))}
+@media (prefers-color-scheme:dark){img[src*="/logos/teams/"]{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff)}}
