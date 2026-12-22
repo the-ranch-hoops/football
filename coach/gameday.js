@@ -69,13 +69,16 @@ function ruleText(k,r){const nm=id=>(gdR(k).find(p=>p.id===id)||{n:'(removed pla
 function rng(seed){let s=seed>>>0||1;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function shuffle(a,r){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // P2P substitution rules: how many sit in each quarter for N players here. Q1 is the All Play Quarter from 9 up.
-function sitQuota(N){const o={};QS.forEach(q=>o[q]=N<=SIDE?0:N<=8?N-SIDE:(q===1?Math.max(0,N-2*SIDE):N-SIDE));return o}
-function allPlay(N){return N>=9}
+// Only a 9-player team has the All Play Quarter (Q1: OFF only, DEF only, BOTH). Every other quarter, and every
+// quarter with 8 or fewer (or 10+), a player is simply IN (both ways) or OUT.
+function sitQuota(N){const o={};QS.forEach(q=>o[q]=N<=SIDE?0:(q===1&&allPlay(N))?0:N-SIDE);return o}
+function allPlay(N){return N===9}
+const cellLbl=(v,q,N)=>!v?'—':v==='S'?(q===1&&allPlay(N)?'SIT':'OUT'):(q===1&&allPlay(N))?SITL[v]:'IN';
 function subRule(N){return N<SIDE?`Only ${N} here: you need ${SIDE} a side.`:N===SIDE?'6 players: everyone plays every quarter, no subs.'
   :N===7?'7 players: one sits each quarter (you pick the 4). If the other team has 8 or 9, their coach picks one of your 4 and you pick when.'
   :N===8?'8 players: two sit each quarter until everyone has sat one quarter.'
   :N===9?'9 players: Q1 is the All Play Quarter (3 OFF only, 3 DEF only, 3 BOTH); three sit in each of Q2–Q4, everyone once.'
-  :`${N} players: Q1 all play, ${N-SIDE} sit in each of Q2–Q4. (The P2P rules stop at 9; check with the league.)`}
+  :`${N} players: ${N-SIDE} sit each quarter, everyone plays both ways. (The P2P rules stop at 9; check with the league.)`}
 function autoSit(ids,r){const N=ids.length,sit={};ids.forEach(id=>sit[id]={});const cnt={},od={},sc={};ids.forEach(id=>{cnt[id]=0;od[id]=0;sc[id]=0});
   const quota=sitQuota(N),sitQ={1:[],2:[],3:[],4:[]};
   for(const q of shuffle(QS,r).sort((a,b)=>quota[b]-quota[a])){const pick=shuffle(ids,r).sort((a,b)=>sc[a]-sc[b]).slice(0,quota[q]);pick.forEach(id=>{sitQ[q].push(id);sc[id]++})}
@@ -171,9 +174,9 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
      <div class="small">${esc(subRule(N))}</div>
      ${NR.list.length?`<div class="small gdnr"><b>Following your notes:</b> ${NR.rules.map(r=>esc(ruleText(k,r))).join(' · ')}</div>`:'<div class="small gdnr">Individual direction goes in the notes: write “Brody never plays C” in the game notes or a work-on note and the builder follows it.</div>'}</div>
     ${N?`<div class="scroll"><table class="grid rotg"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}${q===1&&allPlay(N)?'<div class="small">All play</div>':''}</th>`).join('')}<th>Sits</th></tr></thead><tbody>
-     ${ids.map(id=>`<tr><td class="nm">${num(id)?`<i>#${esc(num(id))}</i> `:''}${esc(nm(id))}</td>${QS.map(q=>{const v=(sit[id]||{})[q];const ps=v&&v!=='S'?posOf(id,q):'';return `<td><button class="cell ${v||''} ${badCell(id,q)?'bad':''}" data-sit="${esc(id)}" data-q="${q}" aria-label="${esc(nm(id))} quarter ${q}">${v?SITL[v]:'—'}${ps?`<small>${esc(ps)}</small>`:''}</button></td>`}).join('')}<td class="sc">${QS.filter(q=>(sit[id]||{})[q]==='S').length}</td></tr>`).join('')}</tbody>
+     ${ids.map(id=>`<tr><td class="nm">${num(id)?`<i>#${esc(num(id))}</i> `:''}${esc(nm(id))}</td>${QS.map(q=>{const v=(sit[id]||{})[q];const ps=v&&v!=='S'?posOf(id,q):'';return `<td><button class="cell ${v||''} ${badCell(id,q)?'bad':''}" data-sit="${esc(id)}" data-q="${q}" aria-label="${esc(nm(id))} quarter ${q}">${cellLbl(v,q,N)}${ps?`<small>${esc(ps)}</small>`:''}</button></td>`}).join('')}<td class="sc">${QS.filter(q=>(sit[id]||{})[q]==='S').length}</td></tr>`).join('')}</tbody>
      <tfoot><tr><td>Offense</td>${QS.map(q=>{const n=onSide(sit,ids,q,'O').length;return `<td class="${n!==SIDE?'badc':''}">${n}/${SIDE}</td>`}).join('')}<td></td></tr><tr><td>Defense</td>${QS.map(q=>{const n=onSide(sit,ids,q,'D').length;return `<td class="${n!==SIDE?'badc':''}">${n}/${SIDE}</td>`}).join('')}<td></td></tr></tfoot></table></div>
-     <div class="legend"><span><i style="background:var(--off)"></i>OFF</span><span><i style="background:var(--def)"></i>DEF</span><span><i style="background:var(--both)"></i>BOTH</span><span><i style="background:var(--sit)"></i>SIT</span><span>Tap a box to change it.</span></div>`:'<p class="small">Nobody marked here.</p>'}
+     <div class="legend"><span><i style="background:var(--both)"></i>IN (both ways)</span><span><i style="background:var(--sit)"></i>OUT</span>${allPlay(N)?'<span>Q1 All Play: <i style="background:var(--off)"></i>OFF only <i style="background:var(--def)"></i>DEF only <i style="background:var(--both)"></i>BOTH</span>':''}<span>Tap a box to change it.</span></div>`:'<p class="small">Nobody marked here.</p>'}
     ${has?`<details class="gdpos" ${LS.get('gd.posOpen',false)?'open':''}><summary>Positions by quarter <span class="small">(pick who plays where)</span></summary><div class="g2">
      ${[['O',OFFP,'Offense'],['D',DEFP,'Defense']].map(([side,slots,lab])=>`<div><div class="side ${side==='O'?'o':'d'}">${lab}</div><div class="scroll"><table class="pos"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}</th>`).join('')}</tr></thead><tbody>
        ${slots.map(s=>`<tr><td class="ph">${plab(s)}</td>${QS.map(q=>{const pl=onSide(sit,ids,q,side),v=((pos[q]||{})[s])||'';const bad=v&&(!pl.includes(v)||!canPlay(k,v,s,side));
@@ -197,7 +200,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   $('gdShuf').onclick=build;
   $('gdClr').onclick=()=>{if(!sure($('gdClr')))return;gdSave({sit:{},pos:{}})};
   $('gdFill').onclick=()=>gdSave({pos:fillAll(k,sit,ids,pos,rng(Date.now()),false)});
-  on('[data-sit]',b=>{const id=b.dataset.sit,q=+b.dataset.q;const cyc=q===1&&allPlay(ids.length)?(ids.length>2*SIDE?['O','D','B','S']:['O','D','B']):['B','O','D','S'];
+  on('[data-sit]',b=>{const id=b.dataset.sit,q=+b.dataset.q;const cyc=q===1&&allPlay(ids.length)?['O','D','B']:['B','S'];
     const v=(sit[id]||{})[q];const nx=cyc[(cyc.indexOf(v)+1)%cyc.length];const s=JSON.parse(JSON.stringify(sit));s[id]=s[id]||{};s[id][q]=nx;
     const p2=JSON.parse(JSON.stringify(pos));const r=rng(Date.now());p2[q]=Object.assign({},fillSide(k,s,ids,q,'O',p2[q],histOf(p2,q),r,false),fillSide(k,s,ids,q,'D',p2[q],histOf(p2,q),r,false));
     gdSave({sit:s,pos:p2,absent:gdAbsent(k,g)})});
@@ -220,7 +223,7 @@ function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage')
   let W,html;
   if(sheet==='parent'){W=1080;html=`<!doctype html><html><head><meta charset="utf-8">${fonts}<style>body{margin:0}${PCCSS}</style></head><body>${parentCardHtml(k,g,d.pnote||'')}</body></html>`}
   else{const S=gdSheet(k,g,ids,sit,pos,d,sheet);W=S.w;const pad=S.w>900?'.35in':'.3in';
-    html=`<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}.pgw{padding:${pad};box-sizing:border-box;width:${W}px;min-height:${Math.round(W*(S.w>900?8.5/11:11/8.5))}px}${S.css}</style></head><body><div class="pgw">${S.body}</div></body></html>`}
+    html=`<!doctype html><html><head><meta charset="utf-8">${typeof SH_FONTS!=='undefined'?SH_FONTS:''}<style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}.pgw{padding:${pad};box-sizing:border-box;width:${W}px;min-height:${Math.round(W*(S.w>900?8.5/11:11/8.5))}px}${S.css}</style></head><body><div class="pgw">${S.body}</div></body></html>`}
   const avail=Math.max(240,st.clientWidth-32);const sc=Math.min(sheet==='parent'?.55:1,avail/W);
   fr.style.width=W+'px';fr.style.transform=`scale(${sc})`;fr.style.transformOrigin='top left';
   fr.onload=()=>{const h=Math.max(fr.contentDocument.documentElement.scrollHeight,200);fr.style.height=h+'px';const z=$('gdScale');z.style.width=W*sc+'px';z.style.height=h*sc+'px'};
@@ -286,7 +289,7 @@ function planSheet(k,g,ids,sit,pos,d){const {t,opp,date,start,field}=gHead(k,g);
 // Stat sheet for the sideline: who played which quarters, then tallies for touchdowns, extra points, catches, flag pulls, interceptions and sacks.
 function statSheet(k,g,ids,sit){const {t,opp,date,start,field}=gHead(k,g);
   const R=gdR(k).filter(p=>ids.includes(p.id)).sort((a,b)=>(+a.num||99)-(+b.num||99)||a.n.localeCompare(b.n));
-  const qv=(id,q)=>({O:'OFF',D:'DEF',B:'BOTH',S:'SIT'})[(sit[id]||{})[q]]||'';const cols=['TD','XP 1','XP 2','Catches','Flag pulls','INT','Sacks'];
+  const qv=(id,q)=>{const v=(sit[id]||{})[q];return v?cellLbl(v,q,ids.length).replace('OUT','SIT'):''};const cols=['TD','XP 1','XP 2','Catches','Flag pulls','INT','Sacks'];
   const blank=Math.max(2,12-R.length);const oppS=oppShortName?oppShortName(opp):opp;
   return {title:`Stat sheet ${t.short} ${t.grade} vs ${opp}`,w:1056,css:`@page{size:letter landscape;margin:.35in}
     .hd{display:flex;align-items:center;gap:12px;border-bottom:5px solid ${t.c1};padding-bottom:6px}.hd img{height:50px}.hd h1{margin:0;font-size:24px}.hd .s{font-size:12px;font-weight:700;color:#444}.hd .k{margin-left:auto;font-size:11px;font-weight:900;letter-spacing:.12em}
