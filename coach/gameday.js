@@ -2,16 +2,25 @@
    1. Who's here (from RSVPs; tap to change)
    2. Sit grid, by the P2P substitution rules (6 a side): 6 players = nobody sits; 7 = one sits each quarter;
       8 = two sit each quarter (everyone once); 9 = Q1 is the All Play Quarter (3 OFF, 3 DEF, 3 BOTH), three sit in Q2–Q4.
-   3. Positions: offense X L C Q R Y, defense FS SS DEEP DOG BOWSER BOWSER. Coaches give individual direction in plain notes
+   3. Positions: offense X L C Q R Y, defense CB CB S DOG BOWSER BOWSER (or a write-in). Coaches give individual direction in plain notes
       (“Lucas never plays C”, “only Nico and Brody play Q”); the builder reads them from the game notes and open work-on notes.
    4. Sheets, previewed in place: P2P league lineup card, stat sheet, game plan, parent game-night card (picture with a field diagram → News).
    Before the Spring schedule is posted, a sample season (last fall's, from Feb 5) fills in so every piece can be tried.
    Stored in teams/<k>/hub/g_<gameId> (coach-only). */
-const OFFP=['X','L','C','Q','R','Y'],DEFP=['FS','SS','DEEP','DOG','BOWSER1','BOWSER2'],ALLP=['X','L','C','Q','R','Y','FS','SS','DEEP','DOG','BOWSER'];
+const OFFP=['X','L','C','Q','R','Y'],DEFP=['CB1','CB2','S','DOG','BOWSER1','BOWSER2'],ALLP=['X','L','C','Q','R','Y','CB','S','DOG','BOWSER'];
+// Defense the coach can pick in the rotation grid; anything else is a write-in label (d.dlab[q][id]) on the player's spot.
+const DEFCH=['CB','S','DOG','BOWSER'];
+// Defense colors: corners split yellow/orange, safety blue, Dog red, Bowser gray, and a wildcard (purple) for write-ins.
+const DEFCOL={CB:'linear-gradient(135deg,#E1C501 0 50%,#FF7A00 50% 100%)',S:'#0273CF',DOG:'#E50101',BOWSER:'#4D4D4D',WILD:'#8E24AA'};
+const DEFTXT={CB:'#111'};
+// Offense boxes take the letter colors from the playbook diagrams.
+const POSCOL={X:'#FF7A00',L:'#0273CF',C:'#4D4D4D',Q:'#E50101',R:'#00746B',Y:'#E1C501'};
+// Games saved before the switch to CB / S: FS becomes S, SS and DEEP become the corners.
+function gdMigPos(pos){const o={};Object.keys(pos||{}).forEach(q=>{const P=Object.assign({},pos[q]);[['FS','S'],['SS','CB1'],['DEEP','CB2']].forEach(([a,b])=>{if(a in P){if(!P[b])P[b]=P[a];delete P[a]}});o[q]=P});return o}
 const SIDE=6,QS=[1,2,3,4];
 const plab=s=>s.replace(/\d$/,'');
 const SITL={O:'OFF',D:'DEF',B:'BOTH',S:'SIT'};
-const GD={k:null,gid:null,doc:null,off:null,loaded:false,sheet:LS.get('gd.sheet','lineup'),rules:[]};
+const GD={pop:null,pside:LS.get('gd.pside','O'),pform:'',pq:'',k:null,gid:null,doc:null,off:null,loaded:false,sheet:LS.get('gd.sheet','lineup'),rules:[]};
 
 /* ---------- game doc ---------- */
 function gdGames(k){return games(k).filter(g=>!g.cancelled)}
@@ -35,8 +44,8 @@ function present(k,g){const out=gdAbsent(k,g);return gdR(k).filter(p=>!out.inclu
 
 /* ---------- directions from notes ----------
    Sentences in the game notes and open work-on notes that name a player and a position:
-   “Lucas never plays C” · “no QB for Weston” · “only Nico and Brody play Q” · “Corben always plays DEEP”. */
-const POSW={x:'X',l:'L',c:'C',center:'C',q:'Q',qb:'Q',quarterback:'Q',r:'R',y:'Y',fs:'FS',ss:'SS',deep:'DEEP',dog:'DOG',bowser:'BOWSER',bowsers:'BOWSER'};
+   “Lucas never plays C” · “no QB for Weston” · “only Nico and Brody play Q” · “Corben always plays S”. */
+const POSW={x:'X',l:'L',c:'C',center:'C',q:'Q',qb:'Q',quarterback:'Q',r:'R',y:'Y',cb:'CB',corner:'CB',corners:'CB',s:'S',safety:'S',fs:'S',ss:'S',deep:'S',dog:'DOG',bowser:'BOWSER',bowsers:'BOWSER'};
 const reEsc=x=>String(x).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function noteRules(k){const R=gdR(k).filter(p=>!p.sample),d=GD.doc||{},src=[];
   if(d.gnote)src.push(['game notes',d.gnote]);
@@ -140,11 +149,12 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   if(!GD.loaded){$('main').innerHTML='<div class="panel">Loading game…</div>';return}
   const g=gdGame(),R=gdR(k),sampleR=!roster(k).length,ids=present(k,g).map(p=>p.id),out=gdAbsent(k,g),d=GD.doc||{};
   const NR=noteRules(k);GD.rules=NR.rules;
-  const sit=d.sit||{},pos=d.pos||{},P=problems(k,ids,sit,pos),nm=id=>(R.find(p=>p.id===id)||{n:'?'}).n,num=id=>(R.find(p=>p.id===id)||{}).num||'';
+  const sit=d.sit||{},pos=gdMigPos(d.pos||{}),dlab=d.dlab||{},P=problems(k,ids,sit,pos),nm=id=>(R.find(p=>p.id===id)||{n:'?'}).n,num=id=>(R.find(p=>p.id===id)||{}).num||'';
   const M=sample?{}:rsvpMerged(k,'g_'+g.id);const has=Object.keys(sit).some(id=>ids.includes(id));
   const N=ids.length,hiS=Math.ceil(QS.reduce((a,q)=>a+sitQuota(N)[q],0)/Math.max(1,N));
   const badCell=(id,q)=>{const s=sit[id]||{};const n=QS.filter(x=>s[x]==='S').length;return s[q]==='S'&&((q===1&&allPlay(N)&&N<=2*SIDE)||n>hiS)};
-  const posOf=(id,q)=>{const Pq=pos[q]||{};return Object.keys(Pq).filter(s=>Pq[s]===id).sort((a,b)=>OFFP.includes(b)-OFFP.includes(a)).map(plab).join(' · ')};
+  const offOf=(id,q)=>OFFP.find(s=>(pos[q]||{})[s]===id)||'',defOf=(id,q)=>DEFP.find(s=>(pos[q]||{})[s]===id)||'';
+  const posOf=(id,q)=>{const o=offOf(id,q),df=defOf(id,q);const dl=df?(((dlab[q]||{})[id])||plab(df)):'';return [o,dl].filter(Boolean).join(' · ')};
   const arr=+((H.tinfo[k]||{}).arrive||0),ab=g.time&&arr?t12(addMin(g.time,-arr)):'';const plan=d.plan||{};
   const PB=typeof pbPlays==='function'?pbPlays(k).filter(p=>p.side==='O'||p.side==='D'):[];const chosen=d.plays||[];
   const sheet=SHEETS.some(x=>x[0]===GD.sheet)?GD.sheet:'lineup';
@@ -157,12 +167,12 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
      <div class="w2"><span>Opponent</span><b>${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</b></div><div class="w2"><span>Bracket line</span><b>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</b>${g.fall?`<div class="small">Last fall: ${esc(g.fall)}</div>`:''}</div></div>
     ${sample?'':'<div class="btnrow"><button class="btn ghost sm" id="gdEdit">Edit this game on the Schedule tab</button></div>'}</div>
    <div class="panel"><h2>Coach’s notes for this game <span class="r">print on the game plan</span></h2>
-    <textarea class="big" id="gdNote" rows="4" placeholder="Matchups, what they ran last week… Directions work too: “Brody never plays C”, “only Nico and Lucas play Q”, “Weston always plays DEEP”.">${esc(d.gnote||'')}</textarea>
+    <textarea class="big" id="gdNote" rows="4" placeholder="Matchups, what they ran last week… Directions work too: “Brody never plays C”, “only Nico and Lucas play Q”, “Weston always plays S”.">${esc(d.gnote||'')}</textarea>
     <div class="fields" style="margin-top:8px"><div class="f w2"><label for="gpOpp">About the opponent</label><textarea id="gpOpp" rows="2" placeholder="Fast QB who throws right; zone on 4th down…">${esc(plan.opp||'')}</textarea></div>
      <div class="f w2"><label for="gpKeys">Three keys</label><textarea id="gpKeys" rows="2" placeholder="One per line">${esc(plan.keys||'')}</textarea></div></div>
     <div class="btnrow"><button class="btn sm" id="gdNSave">Save notes</button><span class="small" id="gdNM"></span></div>
-    <h2 style="margin-top:14px">Plays to run <span class="r">diagrams print on the game plan</span></h2>
-    ${PB.length?['O','D'].map(sd=>{const L=PB.filter(p=>p.side===sd);return L.length?`<div class="side ${sd==='O'?'o':'d'}">${sd==='O'?'Offense':'Defense'}</div><div class="chips gdplays">${L.map(p=>`<button class="chip ${chosen.includes(p.id)?'on':''}" data-gpl="${esc(p.id)}">${esc(pbLabel(p))}</button>`).join('')}</div>`:''}).join('')
+    <h2 style="margin-top:14px">Plays to run <span class="r">${chosen.length?chosen.length+' picked · ':''}diagrams print on the game plan</span></h2>
+    ${PB.length?gdPlaysPicker(PB,chosen)
       :'<p class="small">No plays in the Playbook yet. Import or draw them on the <b>Playbook</b> tab.</p>'}</div></div>
    ${typeof scPanel==='function'?scPanel(k,g):''}
    <div class="panel"><h2>Who’s here <span class="r">${ids.length} of ${R.length}</span></h2>
@@ -174,9 +184,10 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
      <div class="small">${esc(subRule(N))}</div>
      ${NR.list.length?`<div class="small gdnr"><b>Following your notes:</b> ${NR.rules.map(r=>esc(ruleText(k,r))).join(' · ')}</div>`:'<div class="small gdnr">Individual direction goes in the notes: write “Brody never plays C” in the game notes or a work-on note and the builder follows it.</div>'}</div>
     ${N?`<div class="scroll"><table class="grid rotg"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}${q===1&&allPlay(N)?'<div class="small">All play</div>':''}</th>`).join('')}<th>Sits</th></tr></thead><tbody>
-     ${ids.map(id=>`<tr><td class="nm">${num(id)?`<i>#${esc(num(id))}</i> `:''}${esc(nm(id))}</td>${QS.map(q=>{const v=(sit[id]||{})[q];const ps=v&&v!=='S'?posOf(id,q):'';return `<td><button class="cell ${v||''} ${badCell(id,q)?'bad':''}" data-sit="${esc(id)}" data-q="${q}" aria-label="${esc(nm(id))} quarter ${q}">${cellLbl(v,q,N)}${ps?`<small>${esc(ps)}</small>`:''}</button></td>`}).join('')}<td class="sc">${QS.filter(q=>(sit[id]||{})[q]==='S').length}</td></tr>`).join('')}</tbody>
+     ${ids.map(id=>`<tr><td class="nm">${num(id)?`<i>#${esc(num(id))}</i> `:''}${esc(nm(id))}</td>${QS.map(q=>{const v=(sit[id]||{})[q];const ps=v&&v!=='S'?posOf(id,q):'';const o=v&&v!=='S'&&v!=='D'?offOf(id,q):'';const ap=q===1&&allPlay(N)&&v;const st=o?`background:${POSCOL[o]};color:${o==='Y'?'#111':'#fff'}`:'';
+       return `<td><button class="cell ${v||''} ${o?'pc':''} ${badCell(id,q)?'bad':''} ${GD.pop&&GD.pop.id===id&&GD.pop.q===q?'sel':''}" style="${st}" data-sit="${esc(id)}" data-q="${q}" aria-label="${esc(nm(id))} quarter ${q}">${ps?esc(ps):cellLbl(v,q,N)}${ap&&v!=='S'?`<small>${esc(cellLbl(v,q,N))}</small>`:''}</button></td>`}).join('')}<td class="sc">${QS.filter(q=>(sit[id]||{})[q]==='S').length}</td></tr>`).join('')}</tbody>
      <tfoot><tr><td>Offense</td>${QS.map(q=>{const n=onSide(sit,ids,q,'O').length;return `<td class="${n!==SIDE?'badc':''}">${n}/${SIDE}</td>`}).join('')}<td></td></tr><tr><td>Defense</td>${QS.map(q=>{const n=onSide(sit,ids,q,'D').length;return `<td class="${n!==SIDE?'badc':''}">${n}/${SIDE}</td>`}).join('')}<td></td></tr></tfoot></table></div>
-     <div class="legend"><span><i style="background:var(--both)"></i>IN (both ways)</span><span><i style="background:var(--sit)"></i>OUT</span>${allPlay(N)?'<span>Q1 All Play: <i style="background:var(--off)"></i>OFF only <i style="background:var(--def)"></i>DEF only <i style="background:var(--both)"></i>BOTH</span>':''}<span>Tap a box to change it.</span></div>`:'<p class="small">Nobody marked here.</p>'}
+     <div class="legend"><span>Offense: ${OFFP.map(x=>`<i style="background:${POSCOL[x]}"></i>${x}`).join(' ')}</span><span><i style="background:var(--both)"></i>IN, no spot yet</span>${allPlay(N)?'<span><i style="background:var(--def)"></i>Q1 DEF only</span>':''}<span><i style="background:var(--sit)"></i>OUT</span><span>Tap a box to pick positions or sit a player.</span></div>`:'<p class="small">Nobody marked here.</p>'}
     ${has?`<details class="gdpos" ${LS.get('gd.posOpen',false)?'open':''}><summary>Positions by quarter <span class="small">(pick who plays where)</span></summary><div class="g2">
      ${[['O',OFFP,'Offense'],['D',DEFP,'Defense']].map(([side,slots,lab])=>`<div><div class="side ${side==='O'?'o':'d'}">${lab}</div><div class="scroll"><table class="pos"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}</th>`).join('')}</tr></thead><tbody>
        ${slots.map(s=>`<tr><td class="ph">${plab(s)}</td>${QS.map(q=>{const pl=onSide(sit,ids,q,side),v=((pos[q]||{})[s])||'';const bad=v&&(!pl.includes(v)||!canPlay(k,v,s,side));
@@ -184,8 +195,8 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
      ${P.hard.length||P.soft.length?`<div class="viol"><b>Rule check:</b><br>${P.hard.map(x=>'⚠ '+esc(x)).concat(P.soft.map(x=>'• '+esc(x))).join('<br>')}</div>`:'<div class="viol ok">✔ 6 a side every quarter, sits follow the P2P sub rules, every position filled, your notes followed.</div>'}`:''}</div>
    <div class="panel"><h2>Game-day sheets <span class="r">${sample?'sample game':esc(fmtD(g.date))+' · '+(g.ha==='AWAY'?'@':'vs')+' '+esc(g.opp||'TBD')}</span></h2>
     <div class="pvtabs">${SHEETS.map(([v,l])=>`<button data-sh="${v}" class="${v===sheet?'on':''}">${esc(l)}</button>`).join('')}</div>
-    <p class="small">${({lineup:'The league’s Line Up Card, filled in from the rotation: last names, numbers, X for quarters sat, O / D / AP in the All Play Quarter. Four to a page; hand one to the ref.',stats:'For a parent or assistant on the sideline: quarters played from the rotation, then tally touchdowns, extra points, catches, flag pulls, interceptions and sacks.',plan:'For the coaches: positions by quarter, who sits, your keys and notes, and diagrams of the plays you picked.',parent:'A picture for families: opponent, date, start, arrive-by, and the field number on a field diagram. Post it to News (alerts parents) or share it.'})[sheet]}</p>
-    ${sheet==='parent'?`<div class="f" style="margin:6px 0 8px"><label for="gpPar">Message on the card (optional)</label><input id="gpPar" value="${esc(d.pnote||'')}" placeholder="Wear the team jersey. Bring water. Let’s go ${esc(t.short)}!"></div>`:''}
+    <p class="small">${({lineup:'The league’s Line Up Card, filled in from the rotation: last names, numbers, X for quarters sat, O / D / AP in the All Play Quarter. Four to a page; hand one to the ref.',stats:'For a parent or assistant on the sideline: quarters played from the rotation, then tally touchdowns, extra points, catches, flag pulls, interceptions and sacks.',plan:'For the coaches: positions by quarter, who sits, your keys and notes, and diagrams of the plays you picked.',parent:'The game-night picture for families: opponent, start and be-there time, and the Birdsall map with your field lit up and both sidelines marked (home takes the outside sideline). The message goes in the black box over the next game. Post it to News (alerts parents) or share it.'})[sheet]}</p>
+    ${sheet==='parent'?`<div class="f" style="margin:6px 0 8px"><label for="gpPar">Message on the card (optional)</label><input id="gpPar" value="${esc(d.pnote||'')}" placeholder="Win and we’re in the semifinal"></div>`:''}
     <div class="stage" id="gdStage"><div id="gdScale"><iframe id="gdPrev" title="Sheet preview" scrolling="no"></iframe></div></div>
     <div class="btnrow">${sheet==='parent'?`<button class="btn" id="gdPost" ${sample?'disabled':''}>📣 Post to News + alert</button><button class="btn ghost" id="gdShare">⬇ Save / share picture</button>`:`<button class="btn" id="gdPrint">🖨 Print this sheet</button>`}<span class="small" id="gdShM">${sheet==='parent'&&sample?'Posting is off for the sample game.':''}</span></div></div>`;
   gdPreview(k,g,ids,sit,pos,d,sheet);
@@ -195,21 +206,21 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   on('[data-att]',b=>{const id=b.dataset.att;const a=gdAbsent(k,g).slice();const i=a.indexOf(id);if(i>=0)a.splice(i,1);else a.push(id);
     const s=Object.assign({},sit);const p2=JSON.parse(JSON.stringify(pos));if(i<0){delete s[id];QS.forEach(q=>Object.keys(p2[q]||{}).forEach(x=>{if(p2[q][x]===id)delete p2[q][x]}))}
     gdSave({absent:a,sit:s,pos:p2})});
-  const build=()=>{const b=autoAll(k,ids);gdSave({sit:b.sit,pos:b.pos,absent:gdAbsent(k,g)})};
+  const build=()=>{const b=autoAll(k,ids);GD.pop=null;gdSave({sit:b.sit,pos:b.pos,dlab:{},absent:gdAbsent(k,g)})};
   $('gdAuto').onclick=()=>{if(has&&!sure($('gdAuto')))return;build()};
   $('gdShuf').onclick=build;
-  $('gdClr').onclick=()=>{if(!sure($('gdClr')))return;gdSave({sit:{},pos:{}})};
+  $('gdClr').onclick=()=>{if(!sure($('gdClr')))return;GD.pop=null;gdSave({sit:{},pos:{},dlab:{}})};
   $('gdFill').onclick=()=>gdSave({pos:fillAll(k,sit,ids,pos,rng(Date.now()),false)});
-  on('[data-sit]',b=>{const id=b.dataset.sit,q=+b.dataset.q;const cyc=q===1&&allPlay(ids.length)?['O','D','B']:['B','S'];
-    const v=(sit[id]||{})[q];const nx=cyc[(cyc.indexOf(v)+1)%cyc.length];const s=JSON.parse(JSON.stringify(sit));s[id]=s[id]||{};s[id][q]=nx;
-    const p2=JSON.parse(JSON.stringify(pos));const r=rng(Date.now());p2[q]=Object.assign({},fillSide(k,s,ids,q,'O',p2[q],histOf(p2,q),r,false),fillSide(k,s,ids,q,'D',p2[q],histOf(p2,q),r,false));
-    gdSave({sit:s,pos:p2,absent:gdAbsent(k,g)})});
+  on('[data-sit]',b=>{const id=b.dataset.sit,q=+b.dataset.q;GD.pop=GD.pop&&GD.pop.id===id&&GD.pop.q===q?null:{id,q};document.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));if(GD.pop)b.classList.add('sel');gdPop(k,g,ids,sit,pos,dlab,nm)});
+  gdPop(k,g,ids,sit,pos,dlab,nm);
   document.querySelectorAll('[data-pos]').forEach(sel=>sel.onchange=()=>{const s=sel.dataset.pos,q=+sel.dataset.q,v=sel.value;const p2=JSON.parse(JSON.stringify(pos));p2[q]=p2[q]||{};
     const was=p2[q][s];const other=Object.keys(p2[q]).find(x=>x!==s&&p2[q][x]===v&&(OFFP.includes(x)===OFFP.includes(s)));if(other){if(was)p2[q][other]=was;else delete p2[q][other]}
     if(v)p2[q][s]=v;else delete p2[q][s];gdSave({pos:p2})});
   const dp=document.querySelector('.gdpos');if(dp)dp.ontoggle=()=>LS.set('gd.posOpen',dp.open);
   if(typeof scWire==='function')scWire();
   $('gdNSave').onclick=async()=>{await gdSave({gnote:$('gdNote').value,plan:Object.assign({},plan,{opp:$('gpOpp').value,keys:$('gpKeys').value})});$('gdNM').textContent=' Saved'};
+  on('[data-gps]',b=>{GD.pside=b.dataset.gps;LS.set('gd.pside',GD.pside);GD.pform='';renderAll()});
+  if($('gdPF')){$('gdPF').onchange=()=>{GD.pform=$('gdPF').value;gdPlaysFilter()};$('gdPQ').oninput=()=>{GD.pq=$('gdPQ').value;gdPlaysFilter()};gdPlaysFilter()}
   on('[data-gpl]',b=>{const id=b.dataset.gpl;const L=(d.plays||[]).slice();const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);gdSave({plays:L})});
   on('[data-sh]',b=>{GD.sheet=b.dataset.sh;LS.set('gd.sheet',GD.sheet);renderAll()});
   if($('gpPar'))$('gpPar').onchange=()=>gdSave({pnote:$('gpPar').value});
@@ -221,10 +232,10 @@ function gdSheet(k,g,ids,sit,pos,d,sheet){return sheet==='stats'?statSheet(k,g,i
 function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage');if(!fr||!st)return;
   const fonts='<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Saira+Extra+Condensed:wght@900&display=swap" rel="stylesheet">';
   let W,html;
-  if(sheet==='parent'){W=1080;html=`<!doctype html><html><head><meta charset="utf-8">${fonts}<style>body{margin:0}${PCCSS}</style></head><body>${parentCardHtml(k,g,d.pnote||'')}</body></html>`}
+  if(sheet==='parent'){W=1080;html=`<!doctype html><html><head><meta charset="utf-8">${typeof SH_FONTS!=='undefined'?SH_FONTS:fonts}<style>body{margin:0}${PCCSS}</style></head><body>${parentCardHtml(k,g,d.pnote||'')}</body></html>`}
   else{const S=gdSheet(k,g,ids,sit,pos,d,sheet);W=S.w;const pad=S.w>900?'.35in':'.3in';
     html=`<!doctype html><html><head><meta charset="utf-8">${typeof SH_FONTS!=='undefined'?SH_FONTS:''}<style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}.pgw{padding:${pad};box-sizing:border-box;width:${W}px;min-height:${Math.round(W*(S.w>900?8.5/11:11/8.5))}px}${S.css}</style></head><body><div class="pgw">${S.body}</div></body></html>`}
-  const avail=Math.max(240,st.clientWidth-32);const sc=Math.min(sheet==='parent'?.55:1,avail/W);
+  const avail=Math.max(240,st.clientWidth-32);const sc=Math.min(sheet==='parent'?.42:1,avail/W);
   fr.style.width=W+'px';fr.style.transform=`scale(${sc})`;fr.style.transformOrigin='top left';
   fr.onload=()=>{const h=Math.max(fr.contentDocument.documentElement.scrollHeight,200);fr.style.height=h+'px';const z=$('gdScale');z.style.width=W*sc+'px';z.style.height=h*sc+'px'};
   fr.srcdoc=html}
@@ -232,6 +243,51 @@ function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage')
 
 /* ---------- printouts ---------- */
 // Add a play from the team's Playbook to the game plan.
+/* Tap a rotation box: a small card to sit the player or pick positions.
+   Offense letters swap with whoever had them; defense picks CB, S, DOG or BOWSER (or a write-in) for that quarter. */
+function gdPop(k,g,ids,sit,pos,dlab,nm){const old=document.getElementById('gdPop');if(old)old.remove();const P=GD.pop;if(!P)return;
+  const cell=document.querySelector(`[data-sit="${CSS.escape(P.id)}"][data-q="${P.q}"]`);if(!cell){GD.pop=null;return}
+  const N=ids.length,q=P.q,id=P.id,v=(sit[id]||{})[q]||'',Pq=pos[q]||{};const ap=q===1&&allPlay(N);
+  const st=ap?[['O','OFF only'],['D','DEF only'],['B','BOTH']]:[['B','IN'],['S','OUT']];
+  const o=OFFP.find(s=>Pq[s]===id),df=DEFP.find(s=>Pq[s]===id),wl=(dlab[q]||{})[id]||'';
+  const onO=v==='O'||v==='B',onD=v==='D'||v==='B';
+  const el=document.createElement('div');el.id='gdPop';el.className='gdpop';
+  el.innerHTML=`<div class="gph"><b>${esc(nm(id))}</b> · Q${q}<button class="x" id="gpX" aria-label="Close">✕</button></div>
+   <div class="gpr">${st.map(([c,l])=>`<button data-pst="${c}" class="${v===c?'on':''}">${l}</button>`).join('')}</div>
+   ${onO?`<div class="gpl">Offense</div><div class="gpr">${OFFP.map(x=>{const h=Pq[x]&&Pq[x]!==id?first(nm(Pq[x])):'';return `<button data-pof="${x}" class="pl ${o===x?'on':''}" style="--pc:${POSCOL[x]};--pt:${x==='Y'?'#111':'#fff'}" title="${h?esc(h)+' has it; tap to swap':''}">${x}${h?`<small>${esc(h)}</small>`:''}</button>`}).join('')}</div>`:''}
+   ${onD?`<div class="gpl">Defense</div><div class="gpr">${DEFCH.map(x=>{const on=df&&!wl&&plab(df)===x;const h=DEFP.filter(s=>plab(s)===x&&Pq[s]&&Pq[s]!==id).map(s=>first(nm(Pq[s])));return `<button data-pdf="${x}" class="pl ${on?'on':''}" style="--pc:${DEFCOL[x]};--pt:${DEFTXT[x]||'#fff'}">${x}${h.length?`<small>${esc(h.join(', '))}</small>`:''}</button>`}).join('')}</div>
+    <div class="gpr gpw"><input id="gpWr" placeholder="Write in (Robber, Spy…)" value="${esc(wl)}" maxlength="14" aria-label="Write-in defense position"><button id="gpWrB" class="pl ${wl?'on':''}" style="--pc:${DEFCOL.WILD};--pt:#fff">${wl?'Saved':'Use'}</button></div>`:''}`;
+  document.body.appendChild(el);
+  const r=cell.getBoundingClientRect(),w=Math.min(330,innerWidth-16);el.style.width=w+'px';
+  let left=r.left+r.width/2-w/2+scrollX;left=Math.max(scrollX+8,Math.min(left,scrollX+innerWidth-w-8));
+  let top=r.bottom+6+scrollY;if(r.bottom+el.offsetHeight+12>innerHeight&&r.top-el.offsetHeight-6>0)top=r.top-el.offsetHeight-6+scrollY;
+  el.style.left=left+'px';el.style.top=top+'px';
+  const cp=x=>JSON.parse(JSON.stringify(x));
+  el.querySelector('#gpX').onclick=()=>{GD.pop=null;el.remove();document.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'))};
+  el.querySelectorAll('[data-pst]').forEach(b=>b.onclick=()=>{const nx=b.dataset.pst;if(nx===v)return;const s=cp(sit);s[id]=s[id]||{};s[id][q]=nx;
+    const p2=cp(pos);const r2=rng(Date.now());const keep=Object.assign({},p2[q]||{});
+    Object.keys(keep).forEach(x=>{if(keep[x]===id&&((OFFP.includes(x)&&!(nx==='O'||nx==='B'))||(DEFP.includes(x)&&!(nx==='D'||nx==='B'))))delete keep[x]});
+    p2[q]=Object.assign({},fillSide(k,s,ids,q,'O',keep,histOf(p2,q),r2,false),fillSide(k,s,ids,q,'D',keep,histOf(p2,q),r2,false));
+    const dl=cp(dlab);if(!(nx==='D'||nx==='B')&&dl[q])delete dl[q][id];if(nx==='S')GD.pop=null;gdSave({sit:s,pos:p2,dlab:dl,absent:gdAbsent(k,g)})});
+  const put=(p2,slot,from)=>{const h=p2[q][slot];p2[q][slot]=id;if(from&&from!==slot){if(h)p2[q][from]=h;else delete p2[q][from]}};
+  el.querySelectorAll('[data-pof]').forEach(b=>b.onclick=()=>{const p2=cp(pos);p2[q]=p2[q]||{};put(p2,b.dataset.pof,o);gdSave({pos:p2})});
+  el.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>{const x=b.dataset.pdf;const p2=cp(pos);p2[q]=p2[q]||{};const dl=cp(dlab);if(dl[q])delete dl[q][id];
+    if(!(df&&plab(df)===x)){const ss=DEFP.filter(s=>plab(s)===x);put(p2,ss.find(s=>!p2[q][s])||ss[0],df)}gdSave({pos:p2,dlab:dl})});
+  const wr=el.querySelector('#gpWr');if(wr){const go=()=>{const t=wr.value.trim().toUpperCase();const dl=cp(dlab);dl[q]=dl[q]||{};const p2=cp(pos);p2[q]=p2[q]||{};
+      if(t){dl[q][id]=t;if(!df){const f=DEFP.find(s=>!p2[q][s]);if(f)p2[q][f]=id}}else delete dl[q][id];gdSave({pos:p2,dlab:dl})};
+    el.querySelector('#gpWrB').onclick=go;wr.onkeydown=e=>{if(e.key==='Enter')go()};wr.oninput=()=>{const b=el.querySelector('#gpWrB');b.textContent='Use';b.classList.remove('on')}}
+}
+document.addEventListener('click',e=>{const p=document.getElementById('gdPop');if(p&&!p.contains(e.target)&&!e.target.closest('[data-sit]')){p.remove();GD.pop=null;document.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'))}});
+// Plays to run: what's picked sits on top; the full list is a short scrolling box with Offense/Defense tabs,
+// a formation filter and search, so a 200-play book doesn't turn into a long page.
+function gdPlaysPicker(PB,chosen){const sd=GD.pside==='D'?'D':'O';const L=PB.filter(p=>p.side===sd);const forms=[...new Set(L.map(p=>pbForm(p.name)))].sort();
+  const pk=PB.filter(p=>chosen.includes(p.id));
+  return `<div class="gdpicked">${pk.length?['O','D'].map(x=>{const P=pk.filter(p=>p.side===x);return P.length?`<span class="small"><b>${x==='O'?'Offense':'Defense'}:</b></span>${P.map(p=>`<button class="chip on" data-gpl="${esc(p.id)}" title="Remove">${esc(pbLabel(p))} ✕</button>`).join('')}`:''}).join(''):'<span class="small">None picked yet. Tap plays below to add them.</span>'}</div>
+   <div class="gdpk"><div class="pvtabs">${['O','D'].map(x=>`<button data-gps="${x}" class="${x===sd?'on':''}">${x==='O'?'Offense':'Defense'} ${PB.filter(p=>p.side===x).length}</button>`).join('')}</div>
+    <select id="gdPF" aria-label="Formation"><option value="">All formations</option>${forms.map(f=>`<option ${GD.pform===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
+    <input id="gdPQ" placeholder="Search plays" value="${esc(GD.pq||'')}" aria-label="Search plays"></div>
+   <div class="gdplist">${L.map(p=>`<button class="chip ${chosen.includes(p.id)?'on':''}" data-gpl="${esc(p.id)}" data-f="${esc(pbForm(p.name))}" data-t="${esc((pbLabel(p)+' '+(p.tag||'')).toLowerCase())}">${esc(pbLabel(p))}</button>`).join('')}</div>`}
+function gdPlaysFilter(){const f=GD.pform||'',q=(GD.pq||'').trim().toLowerCase();let n=0;document.querySelectorAll('.gdplist [data-gpl]').forEach(b=>{const ok=(!f||b.dataset.f===f)&&(!q||b.dataset.t.includes(q));b.style.display=ok?'':'none';if(ok)n++})}
 function gpPick(k,side,ta){if(typeof pbPlays!=='function')return '';pbSub(k);const L=pbPlays(k).filter(p=>p.side===side);if(!L.length)return '';
   return `<select data-gpk="${ta}" aria-label="Add from playbook" style="margin-top:4px"><option value="">+ Add from playbook…</option>${L.map(p=>`<option value="${esc(pbLabel(p))}">${esc(pbLabel(p))}</option>`).join('')}</select>`}
 function printPage(title,css,body){const w=window.open('','_blank');if(!w){alert('Your browser blocked the new tab. Allow pop-ups for this site and try again.');return}
@@ -289,20 +345,20 @@ function planSheet(k,g,ids,sit,pos,d){const {t,opp,date,start,field}=gHead(k,g);
 // Stat sheet for the sideline: who played which quarters, then tallies for touchdowns, extra points, catches, flag pulls, interceptions and sacks.
 function statSheet(k,g,ids,sit){const {t,opp,date,start,field}=gHead(k,g);
   const R=gdR(k).filter(p=>ids.includes(p.id)).sort((a,b)=>(+a.num||99)-(+b.num||99)||a.n.localeCompare(b.n));
-  const qv=(id,q)=>{const v=(sit[id]||{})[q];return v?cellLbl(v,q,ids.length).replace('OUT','SIT'):''};const cols=['TD','XP 1','XP 2','Catches','Flag pulls','INT','Sacks'];
+  const qv=(id,q)=>{const v=(sit[id]||{})[q];return v?cellLbl(v,q,ids.length).replace('OUT','SIT'):''};const cols=['TD','XP','Carries','Targets','Catches','Flag pulls','INT','Sacks'];const sub={XP:'write 1 or 2'};
   const blank=Math.max(2,12-R.length);const oppS=oppShortName?oppShortName(opp):opp;
   return {title:`Stat sheet ${t.short} ${t.grade} vs ${opp}`,w:1056,css:`@page{size:letter landscape;margin:.35in}
-    .hd{display:flex;align-items:center;gap:12px;border-bottom:5px solid ${t.c1};padding-bottom:6px}.hd img{height:50px}.hd h1{margin:0;font-size:24px}.hd .s{font-size:12px;font-weight:700;color:#444}.hd .k{margin-left:auto;font-size:11px;font-weight:900;letter-spacing:.12em}
-    table{border-collapse:collapse;width:100%}.st{margin-top:8px;font-size:12px}.st th,.st td{border:1px solid #222;padding:3px 4px;text-align:center}.st th{background:#eee;font-size:10px;letter-spacing:.04em}
+    .hd{display:flex;align-items:center;gap:12px;border-bottom:5px solid ${t.c1};padding-bottom:6px}.hd img{height:50px}.hd h1{margin:0;font-size:24px}.hd .s{font-size:12px;font-weight:700;color:#444}.hd .k{margin-left:auto;font-size:11px;font-weight:900;letter-spacing:.12em}.hd img.op{height:50px;margin-left:14px}.sc td.l img{height:16px;vertical-align:-3px;margin-right:5px}
+    table{border-collapse:collapse;width:100%}.st{margin-top:8px;font-size:12px}.st th,.st td{border:1px solid #222;padding:3px 4px;text-align:center}.st th{background:#eee;font-size:10px;letter-spacing:.04em}.st th.sb{font-size:8px;font-weight:700;letter-spacing:0;text-transform:none}
     .st td.n{text-align:left;font-weight:700;white-space:nowrap}.st td.q{font-size:9px;font-weight:800;width:34px}.st td.q.SIT{background:#e5e5e5;color:#555}.st td.t{width:62px;height:24px}.st td.nt{width:150px}
     .bot{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin-top:10px}.sc{font-size:12px}.sc th,.sc td{border:1px solid #222;padding:4px;text-align:center;height:20px}.sc td.l{text-align:left;font-weight:700;width:120px}
     .key{font-size:11px;color:#333;line-height:1.5}`,
-    body:`<div class="hd"><img src="${location.origin}${location.pathname.replace(/coach\/.*$/,'')}${t.path}/logo.png" alt=""><div><h1>${esc(t.short)} ${esc(t.grade)} ${g.ha==='AWAY'?'@':'vs'} ${esc(opp)}</h1><div class="s">${esc(date)} · starts ${esc(start)}${field?' · Field '+esc(field):''}</div></div><div class="k">STAT SHEET</div></div>
-     <table class="st"><thead><tr><th rowspan="2">#</th><th rowspan="2" style="text-align:left">Player</th><th colspan="4">Quarters</th>${cols.map(c=>`<th rowspan="2">${c}</th>`).join('')}<th rowspan="2">Notes</th></tr><tr>${QS.map(q=>`<th>Q${q}</th>`).join('')}</tr></thead>
+    body:`<div class="hd"><img src="${location.origin}${location.pathname.replace(/coach\/.*$/,'')}${t.path}/logo.png" alt=""><div><h1>${esc(t.short)} ${esc(t.grade)} ${g.ha==='AWAY'?'@':'vs'} ${esc(opp)}</h1><div class="s">${esc(date)} · starts ${esc(start)}${field?' · Field '+esc(field):''}</div></div><div class="k">STAT SHEET</div>${typeof shOpp==='function'&&shOpp(k,opp).logo?`<img class="op" src="${shAbs(shOpp(k,opp).logo)}" alt="">`:''}</div>
+     <table class="st"><thead><tr><th rowspan="2">#</th><th rowspan="2" style="text-align:left">Player</th><th colspan="4">Quarters</th>${cols.map(c=>sub[c]?`<th>${c}</th>`:`<th rowspan="2">${c}</th>`).join('')}<th rowspan="2">Notes</th></tr><tr>${QS.map(q=>`<th>Q${q}</th>`).join('')}${cols.filter(c=>sub[c]).map(c=>`<th class="sb">${sub[c]}</th>`).join('')}</tr></thead>
      <tbody>${R.map(p=>`<tr><td>${esc(p.num||'')}</td><td class="n">${esc(p.n)}</td>${QS.map(q=>`<td class="q ${qv(p.id,q)}">${qv(p.id,q)}</td>`).join('')}${cols.map(()=>'<td class="t"></td>').join('')}<td class="nt"></td></tr>`).join('')}
      ${Array.from({length:blank},()=>`<tr><td></td><td class="n"></td>${QS.map(()=>'<td class="q"></td>').join('')}${cols.map(()=>'<td class="t"></td>').join('')}<td class="nt"></td></tr>`).join('')}</tbody></table>
-     <div class="bot"><table class="sc"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}</th>`).join('')}<th>Final</th></tr></thead><tbody>${[esc(t.short),esc(oppS)].map(x=>`<tr><td class="l">${x}</td>${'<td></td>'.repeat(5)}</tr>`).join('')}<tr><td class="l">Our timeouts</td>${'<td></td>'.repeat(5)}</tr></tbody></table>
-     <div class="key"><b>Tally with marks</b> (|||| ). TD = touchdown · XP 1 / XP 2 = extra point from the 5 / the 10 · Flag pulls = flags pulled on defense · INT = interceptions · Sacks = QB flag pulled behind the line.<br>Quarters come from the rotation: OFF, DEF, BOTH or SIT.</div></div>`}}
+     <div class="bot"><table class="sc"><thead><tr><th></th>${QS.map(q=>`<th>Q${q}</th>`).join('')}<th>Final</th></tr></thead><tbody>${[`<img src="${location.origin}${location.pathname.replace(/coach\/.*$/,'')}${t.path}/logo.png" alt="">`+esc(t.short),(typeof shOpp==='function'&&shOpp(k,opp).logo?`<img src="${shAbs(shOpp(k,opp).logo)}" alt="">`:'')+esc(oppS)].map(x=>`<tr><td class="l">${x}</td>${'<td></td>'.repeat(5)}</tr>`).join('')}<tr><td class="l">Our timeouts</td>${'<td></td>'.repeat(5)}</tr></tbody></table>
+     <div class="key"><b>Tally with marks</b> (|||| ). TD = touchdown · Targets = passes thrown to them (caught or not) · XP = extra point: write 1 (from the 5) or 2 (from the 10) each time · Carries = runs with the ball · Flag pulls = flags pulled on defense · INT = interceptions · Sacks = QB flag pulled behind the line.<br>Quarters come from the rotation: OFF, DEF, BOTH or SIT.</div></div>`}}
 
 /* ---------- parent game-night card (picture) ---------- */
 let h2cP=null;
@@ -329,7 +385,7 @@ function parentCardHtml(k,g,note){const t=TEAMS[k],arr=+((H.tinfo[k]||{}).arrive
     ${fieldSvg(t,g)}
     <div class="pc-v">📍 ${esc(g.loc||P2P_VENUE)}, Temecula</div>
     ${note?`<div class="pc-n">${esc(note)}</div>`:''}<div class="pc-f">RSVP in the team app · P2P flag football</div></div>`}
-const PCCSS=`.pc{width:1080px;height:1350px;box-sizing:border-box;padding:64px 76px;background:var(--c2);color:#fff;font-family:'Saira Extra Condensed',Impact,Arial,sans-serif;display:flex;flex-direction:column;gap:28px;border-bottom:40px solid var(--c1)}
+let PCCSS=`.pc{width:1080px;height:1350px;box-sizing:border-box;padding:64px 76px;background:var(--c2);color:#fff;font-family:'Saira Extra Condensed',Impact,Arial,sans-serif;display:flex;flex-direction:column;gap:28px;border-bottom:40px solid var(--c1)}
  .pc-top{display:flex;gap:40px;align-items:center}.pc-top img{width:220px;height:220px;object-fit:contain}.pc-k{font-size:44px;letter-spacing:.12em;text-transform:uppercase;color:var(--c1);font-weight:900}
  .pc-o{font-size:104px;line-height:.95;font-weight:900;text-transform:uppercase;transform:skewX(-9deg)}.pc-o img{height:96px!important;width:auto!important;max-width:150px!important;vertical-align:-8px!important;margin-right:18px!important;transform:skewX(9deg)}.pc-d{font-size:66px;font-weight:900;text-transform:uppercase}
  .pc-row{display:flex;gap:26px}.pc-row div{flex:1;min-width:0;background:rgba(255,255,255,.1);border-radius:24px;padding:18px 28px;border-left:12px solid var(--c1)}.pc-row span{display:block;white-space:nowrap;font-size:36px;letter-spacing:.1em;text-transform:uppercase;color:var(--c1)}.pc-row b{font-size:84px;line-height:1;white-space:nowrap}.pc-row b small{font-size:.55em;margin-left:6px}
@@ -338,7 +394,7 @@ const PCCSS=`.pc{width:1080px;height:1350px;box-sizing:border-box;padding:64px 7
  .pc-f{margin-top:auto;font-family:Arial,sans-serif;font-size:30px;color:rgba(255,255,255,.7)}`;
 async function pcPicture(k,g,note){const t=TEAMS[k];await loadH2C();if(document.fonts&&document.fonts.ready)await document.fonts.ready;
   const off=document.createElement('div');off.style.cssText='position:fixed;left:-20000px;top:0';off.innerHTML=`<style>${PCCSS}</style>`+parentCardHtml(k,g,note);document.body.appendChild(off);
-  try{const c=await html2canvas(off.querySelector('.pc'),{scale:1,backgroundColor:t.c2,useCORS:true,logging:false});return c.toDataURL('image/jpeg',.88)}finally{off.remove()}}
+  try{const c=await html2canvas(off.querySelector('.pc'),{scale:1,backgroundColor:'#ffffff',useCORS:true,logging:false});return c.toDataURL('image/jpeg',.88)}finally{off.remove()}}
 function pcName(k,g){const t=TEAMS[k];return `${t.short}-${t.grade.replace('/','')}-game-${g.date}.jpg`}
 async function pcShare(k,g,note,msg){msg.textContent=' Making the picture…';try{const url=await pcPicture(k,g,note);const name=pcName(k,g);const blob=await (await fetch(url)).blob();const f=new File([blob],name,{type:'image/jpeg'});
     msg.textContent='';if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}

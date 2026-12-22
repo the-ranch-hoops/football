@@ -37,8 +37,9 @@ function scDeepIdx(){const D=SC.deep;if(!D||!D.teams)return null;if(SC.dx)return
   D.teams.forEach(t=>{if(t.lg==='FLAG')tm[scN(oppShortName(t.team))]=t;(t.players||[]).forEach(p=>{const n=scN(p.n);(by[n]=by[n]||[]).push(Object.assign({lg:t.lg,team:t.team},p))})});
   return SC.dx={by,tm}}
 const SC_ME='Niko';
-function scDeepTxt(x){return String(x).replace(/^★ coached by me/,`★ Coached by ${SC_ME}`).replace(/^played vs me/,`Played vs ${SC_ME}’s teams`).replace(/^teammate of:/,'Teammate of:')
-  .replace(/^Coached: /,`${SC_ME} coached them on `).replace(/on my team names before/,`on ${SC_ME}’s teams`).replace(/^Prior teams: /,'Prior teams: ')}
+// Niko coached every 3/4 team with Adam and every 5/6 team with Kevin, so the file's "me" reads as "our team".
+function scDeepTxt(x){return String(x).replace(/^★ coached by me/,'★ Played on our team').replace(/^played vs me/,'Played against our teams').replace(/^teammate of:/,'Teammate of:')
+  .replace(/^Coached: /,'On our team: ').replace(/on my team names before/,'on our teams').replace(/^Prior teams: /,'Prior teams: ')}
 async function scDeepLoad(file){if(!file)return;let d;try{d=JSON.parse(await file.text())}catch(e){toast('That file isn’t a deep dive file.');return}
   if(!d||d.format!=='hub-deepdive'||!Array.isArray(d.teams)){toast('That file isn’t a deep dive file.');return}
   try{await FB.db.doc('config/fbdeep').set(Object.assign({},d,{at:Date.now(),by:myName()}));SC.deep=d;SC.dx=null;
@@ -97,7 +98,7 @@ function scDive(k,g){scDeep();const O=scOppTeam(k,g);if(!O||O.none)return O;cons
     const seen=new Set();const K=know.filter(x=>!seen.has(x.t)&&seen.add(x.t));
     return {n,gr:lo!=null&&lo===hi?lo:null,know:K,pt:[...new Set(pt)],bb:[...new Set(bbx)]}});
   const g2=Object.entries(groups).filter(([,L])=>L.length>=2).sort((a,b)=>b[1].length-a[1].length);
-  const coached=P.filter(p=>p.know.some(x=>/^Coached by our/.test(x.t))).map(p=>p.n);
+  const coached=P.filter(p=>p.know.some(x=>/^(Coached by our|★ Played on our team)/.test(x.t))).map(p=>p.n);
   const known=P.filter(p=>p.know.some(x=>x.hot)).length;
   const vets=P.filter(p=>p.pt.length).length;const qr=[];
   qr.push(`${vets} of ${P.length} have past flag or rec teams on file${vets?'':' (a new group)'}`);
@@ -105,7 +106,7 @@ function scDive(k,g){scDeep();const O=scOppTeam(k,g);if(!O||O.none)return O;cons
   if(coached.length)qr.push(`Our coaches have coached: ${coached.join(', ')}`);
   qr.push(known?`${known} of ${P.length} have played with, for or against us`:'No shared history with our kids found');
   const dt=(scDeepIdx()||{tm:{}}).tm[scN(oppShortName(O.team))];const info=[];
-  if(dt){if(dt.coach)info.push(`Coach: ${dt.coach}`);(dt.info||[]).forEach(x=>info.push(x.replace(/^Coached kids I had/,`Coached kids ${SC_ME} had`)))}
+  if(dt){if(dt.coach)info.push(`Coach: ${dt.coach}`);(dt.info||[]).forEach(x=>info.push(x.replace(/^Coached kids I had/,'Coached kids from our teams')))}
   return {O,P,groups:g2,qr,info,bbOn:!!H.admin,deep:SC.deep}}
 
 /* ---------- on screen (Game day) ---------- */
@@ -129,14 +130,14 @@ function scWire(){const d=document.querySelector('.scd');if(d)d.ontoggle=()=>LS.
 
 /* ---------- on paper (page 2 of the game plan) ---------- */
 function scSheetHtml(k,g){const D=scDive(k,g);const t=TEAMS[k];if(!D||D.none)return '';
-  return `<div class="scs"><div class="sh"><b>SCOUTING · ${esc(String(g.opp||'').toUpperCase())}</b><span>Coaches only · ${esc(D.O.d.season)} ${esc(D.O.team)} roster · from the Roster Deep Dive</span></div>
+  return `<div class="scs"><div class="sh"><b>${typeof shLogo==='function'?`<img class="scl" src="${shLogo(t)}" alt="">`:''}${typeof shOpp==='function'&&shOpp(k,g.opp||'').logo?`<img class="scl" src="${shAbs(shOpp(k,g.opp||'').logo)}" alt="">`:''}SCOUTING · ${esc(String(g.opp||'').toUpperCase())}</b><span>Coaches only · ${esc(D.O.d.season)} ${esc(D.O.team)} roster · from the Roster Deep Dive</span></div>
    <table><thead><tr><th>#</th><th>PLAYER · GRADE</th><th>HOW WE KNOW THEM</th><th>PAST TEAMS</th><th>NOTES</th></tr></thead><tbody>
    ${D.P.map(p=>`<tr><td class="no"></td><td class="pn">${esc(p.n)}${p.gr!=null?`<span class="gr">${p.gr?scOrd(p.gr):'K'}</span>`:''}</td>
      <td class="kn">${p.know.length?p.know.map(x=>`<div class="${x.hot?'hot':''}">${esc(x.t)}</div>`).join(''):'<span class="mu">No connection found</span>'}</td>
      <td class="pt">${p.pt.length?p.pt.map(esc).join('<br>'):'<span class="mu">none on file</span>'}${p.bb.length?`<div class="mu">Basketball: ${esc(p.bb.join('; '))}</div>`:''}</td><td class="wr"></td></tr>`).join('')}</tbody></table>
    <div class="chem"><b>Quick read:</b> ${D.qr.map(esc).join(' · ')}${D.info.length?' · '+D.info.map(esc).join(' · '):''}</div>${D.groups.length?`<div class="chem"><b>Played together before:</b> ${D.groups.slice(0,6).map(([l,L])=>`${esc(l)}: ${esc(L.join(', '))}`).join(' | ')}</div>`:''}
    <div class="ft">Grades are estimates from league history · siblings are shared rare last names, so double-check</div></div>`}
-const SC_SHEETCSS=`.scs{break-before:page;page-break-before:always;padding-top:4px}.scs .sh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:4px solid #111;padding-bottom:4px;margin-bottom:6px}.scs .sh b{font-size:18px;letter-spacing:.04em}.scs .sh span{font-size:11px;color:#444;font-weight:700}
-  .scs table{width:100%;border-collapse:collapse;font-size:11px}.scs th{background:#111;color:#fff;font-size:9.5px;letter-spacing:.06em;padding:4px;text-align:left}.scs td{border:1px solid #999;padding:4px;vertical-align:top}
+const SC_SHEETCSS=`.scs .sh img.scl{height:26px;vertical-align:-6px;margin-right:8px}.scs{break-before:page;page-break-before:always;padding-top:4px}.scs .sh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:4px solid #111;padding-bottom:4px;margin-bottom:6px}.scs .sh b{font-size:18px;letter-spacing:.04em}.scs .sh span{font-size:11px;color:#444;font-weight:700}
+  .scs table{width:100%;border-collapse:collapse;font-size:11px}.scs th{background:#efe7cf;color:#111;font-size:9.5px;letter-spacing:.06em;padding:4px;text-align:left}.scs td{border:1px solid #999;padding:4px;vertical-align:top}
   .scs td.no{width:26px}.scs td.pn{font-weight:800;width:20%}.scs .gr{display:inline-block;margin-left:5px;font-size:9px;background:#eee;border-radius:3px;padding:0 4px}.scs td.kn .hot{color:#c8102e;font-weight:800}.scs td.pt{width:22%;font-size:10px}.scs td.wr{width:18%}
   .scs .mu{color:#777}.scs .chem{font-size:11px;margin-top:6px}.scs .ft{font-size:9px;color:#777;margin-top:6px}`;
