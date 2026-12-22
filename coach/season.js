@@ -5,7 +5,7 @@
    never go to the team apps or to this public repo. */
 const SV={docs:null,err:'',site:LS.get('sv.site','Temecula'),div:LS.get('sv.div',''),season:LS.get('sv.season',''),open:null,on:false};
 function svStart(){if(SV.on)return;SV.on=true;
-  FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(H.view==='season')renderSoon()},
+  FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(['season','sched','game'].includes(H.view))renderSoon()},
     e=>{SV.docs=[];SV.err=e&&e.code==='permission-denied'?'rules':'error';if(H.view==='season')renderAll()})}
 // '3/4' → the league's '3rd/4th Grade' (the coed division); the Longhorns (girls:true) get the Girls division.
 function svDivFor(divs,grade,girls){const [x,y]=String(grade||'').split('/');const ord=n=>n+(['th','st','nd','rd'][+n]||'th');
