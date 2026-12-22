@@ -52,7 +52,7 @@ function shOppFacts(k,g){const out={lines:[],rec:''};try{if(typeof scOppTeam!=='
 /* ---------- 1. P2P official line-up card ---------- */
 lineupSheet=function(k,g,ids,sit){const t=TEAMS[k],o=shOpp(k,g.opp||'');const N=ids.length,ap=allPlay(N)&&N<=2*SIDE;
   const R=gdR(k).slice().sort((a,b)=>(+a.num||99)-(+b.num||99)||a.n.localeCompare(b.n));
-  const rows=Math.max(9,R.length);const rh=Math.min(17,Math.floor(170/rows));const home=g.ha!=='AWAY';const coach=String(t.coach||'').replace(/\(.*?\)/g,'').toUpperCase();
+  const rows=Math.max(9,R.length);const rh=Math.min(17,Math.floor(150/rows));const home=g.ha!=='AWAY';const coach=String(t.coach||'').replace(/\(.*?\)/g,'').toUpperCase();
   const dv=SH_DIV[t.grade]||'';const sc=t.c1,dark=t.c2;
   const mark=(p,q)=>{if(!ids.includes(p.id))return 'X';const v=(sit[p.id]||{})[q];if(v==='S')return 'X';if(ap&&q===1)return v==='B'?'<i>AP</i>':v==='O'?'<i>O</i>':v==='D'?'<i>D</i>':'';return ''};
   const card=marked=>`<div class="lc"><div class="hd"><img class="p2p" src="${SH_P2P()}" alt=""><div><b>PYLON-2-PYLON YOUTH FLAG FOOTBALL</b><span>OFFICIAL LINE-UP CARD</span></div></div>
@@ -67,7 +67,7 @@ lineupSheet=function(k,g,ids,sit){const t=TEAMS[k],o=shOpp(k,g.opp||'');const N=
     <table class="sc"><tr><th></th>${QS.map(q=>`<th>${q}</th>`).join('')}<th>TOTAL</th></tr>
      ${[[shTeamWord(t)+' SCORE',0],[shTeamWord(t)+' TIMEOUTS',0],[o.nick+' SCORE',1],[o.nick+' TIMEOUTS',1]].map(([l,th])=>`<tr><td class="l ${th?'th':'us'}">${esc(l)}</td>${'<td></td>'.repeat(5)}</tr>`).join('')}</table>
     <div class="ft">${esc(SH_YELL[t.short]||'GO '+shTeamWord(t))}</div></div>`;
-  return {title:`Line-up card ${t.short} ${t.grade} vs ${g.opp||''}`,w:816,css:`@page{size:letter;margin:.3in}.pg{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:.12in;height:10.35in}
+  return {title:`Line-up card ${t.short} ${t.grade} vs ${g.opp||''}`,w:816,css:`@page{size:letter;margin:.3in}.pg{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:.12in;height:10.2in}
     .lc{border:2px solid #111;padding:10px 14px 6px;display:flex;flex-direction:column;font-family:'Archivo',Arial,sans-serif;color:#111;overflow:hidden;--sc:${sc};--oc:${o.c}}
     .hd{display:flex;align-items:center;gap:8px;border-bottom:3px solid #111;padding-bottom:5px;margin-bottom:4px}.hd .p2p{height:38px}.hd b{display:block;white-space:nowrap;font-size:11.5px;font-weight:900;letter-spacing:.01em}.hd span{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;color:#444}
     .ln{display:flex;align-items:flex-end;gap:6px;margin:3px 0;min-height:20px}.ln label{width:76px;text-align:right;font-size:10px;font-weight:900;letter-spacing:.04em;line-height:1.05;color:#222;flex:none}
