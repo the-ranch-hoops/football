@@ -329,10 +329,24 @@ function gdPlaysPicker(PB,chosen){const sd=GD.pside==='D'?'D':'O';const L=PB.fil
 function gdPlaysFilter(){const f=GD.pform||'',q=(GD.pq||'').trim().toLowerCase();let n=0;document.querySelectorAll('.gdplist [data-gpl]').forEach(b=>{const ok=(!f||b.dataset.f===f)&&(!q||b.dataset.t.includes(q));b.style.display=ok?'':'none';if(ok)n++})}
 function gpPick(k,side,ta){if(typeof pbPlays!=='function')return '';pbSub(k);const L=pbPlays(k).filter(p=>p.side===side);if(!L.length)return '';
   return `<select data-gpk="${ta}" aria-label="Add from playbook" style="margin-top:4px"><option value="">+ Add from playbook…</option>${L.map(p=>`<option value="${esc(pbLabel(p))}">${esc(pbLabel(p))}</option>`).join('')}</select>`}
-function printPage(title,css,body){const w=window.open('','_blank');if(!w){alert('Your browser blocked the new tab. Allow pop-ups for this site and try again.');return}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}${css}
-    .bar{position:sticky;top:0;background:#eee;padding:8px;text-align:center}.bar button{font:inherit;font-weight:700;padding:8px 14px}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()">Print</button></div>${body}<script>setTimeout(function(){print()},500)<\/script></body></html>`);
-  w.document.close()}
+/* Printouts open inside the app (full-screen sheet with Back and Print), not in a new window: an app installed on a
+   phone's home screen has no way back from a new window. */
+function printPage(title,css,body){
+  const doc=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}${css}</style></head><body>${body}</body></html>`;
+  let ov=document.getElementById('prOv');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='prOv';
+  ov.innerHTML=`<div class="prbar"><button class="btn ghost sm" id="prBack">← Back to the Hub</button><b>${esc(title)}</b><button class="btn sm" id="prGo">🖨 Print</button></div><div class="prwrap" id="prWrap"><iframe id="prFr" title="${esc(title)}"></iframe></div>`;
+  document.body.appendChild(ov);document.documentElement.classList.add('prOpen');
+  const fr=ov.querySelector('#prFr'),wrap=ov.querySelector('#prWrap'),W=816;
+  const fit=()=>{const vw=wrap.clientWidth-16,sc=Math.min(1,vw/W);let h=1100;try{h=fr.contentDocument.documentElement.scrollHeight}catch(e){}
+    fr.style.width=W+'px';fr.style.height=h+'px';fr.style.transform=`scale(${sc})`;fr.parentNode.style.height=(h*sc)+'px';fr.parentNode.style.width=(W*sc)+'px'};
+  const sizer=document.createElement('div');sizer.className='prsz';wrap.appendChild(sizer);sizer.appendChild(fr);
+  const go=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){window.print()}};
+  const close=()=>{ov.remove();document.documentElement.classList.remove('prOpen');window.removeEventListener('resize',fit)};
+  ov.querySelector('#prBack').onclick=close;ov.querySelector('#prGo').onclick=go;window.addEventListener('resize',fit);
+  fr.onload=()=>{fit();const d=fr.contentDocument;(d.fonts&&d.fonts.ready?d.fonts.ready:Promise.resolve()).then(()=>{setTimeout(fit,50);
+    const imgs=[...d.images].filter(i=>!i.complete);Promise.all(imgs.map(i=>new Promise(r=>{i.onload=i.onerror=r}))).then(()=>{fit();setTimeout(go,300)})})};
+  fr.srcdoc=doc}
 function gHead(k,g){const t=TEAMS[k];return {t,opp:g.opp||'TBD',date:longD(g.date),start:g.time?t12(g.time):'TBD',field:g.field||'',line:g.ha==='AWAY'?'Bottom line (away)':'Top line (home)'}}
 // The league's own "Pylon-2-Pylon Youth Flag Football Line Up Card", four to a page like the P2P printable:
 // last names, numbers, X in "Quarters Did Not Play", and O / D / AP in the All Play Quarter.
