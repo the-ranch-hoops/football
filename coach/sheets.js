@@ -157,13 +157,13 @@ function shPracticeHtml(k,it,P,focus){const t=TEAMS[k];const g=shNextGame(k,it.d
       <div class="bc">${L.length?'<ul>'+L.map(x=>`<li>${x}</li>`).join('')+'</ul>':''}${dgm}</div></div></div>`}).join('');
   const facts=g?shOppFacts(k,g):{lines:[]};const open=(typeof prNotes==='function'?prNotes(k):[]).filter(n=>!n.done).map(n=>n.text||n.t||'').filter(Boolean).slice(0,5);
   const gd=g&&GD.k===k&&GD.gid===g.id&&GD.doc?GD.doc:null;const keys=gd?String((gd.plan||{}).keys||'').split('\n').map(x=>x.trim()).filter(Boolean):[];
-  const box=(h,L)=>`<div class="fb"><h3>${esc(h)}</h3>${L.length?'<ul>'+L.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<div class="rl"></div><div class="rl"></div><div class="rl"></div>'}</div>`;
+  const box=(h,L)=>`<div class="fb"><h3>${/^<(img|i>)/.test(h)?h:esc(h)}</h3>${L.length?'<ul>'+L.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'<div class="rl"></div><div class="rl"></div><div class="rl"></div>'}</div>`;
   const arr=+((H.tinfo[k]||{}).arrive||0);
   const gL=g?facts.lines.concat([`Field ${g.field||'TBD'} · ${shT(g.time)||'TBD'} · ${g.ha==='AWAY'?'AWAY':'HOME'}${g.time&&arr?' · be there '+shT(addMin(g.time,-arr)):''}`]):[];
   const body=`<div class="pp"><div class="hdr"><img class="tl" src="${shLogo(t)}" alt=""><div class="ht"><h1>${esc(t.short.toUpperCase())} ${esc(t.grade)}</h1><div class="hs">${sub}</div></div>
      <div class="hr"><b>${when}</b><span>${esc((focus||'').toUpperCase()||'COACH '+coach.split(' ')[0].toUpperCase())}</span></div></div>
     ${blocks}
-    <div class="fbs">${box(g?`${String(g.opp||'').toUpperCase()} · ${shDay(g.date)} ${shMD(g.date)}${g.time?' · '+shT(g.time):''}`:'NEXT GAME',gL)}${box('TONIGHT',[].concat(focus?[focus]:[],open))}${box(g?'GAME DAY KEYS':'COACH IT',keys.length?keys:P.map(b=>DR(k,b.d).pts).filter(Boolean).slice(0,4))}</div>
+    <div class="fbs">${box(g?`<i></i>${shOpp(k,g.opp||'').logo?`<img class="bxl" src="${shAbs(shOpp(k,g.opp||'').logo)}" alt="">`:''}${esc(String(g.opp||'').toUpperCase())} · ${shDay(g.date)} ${shMD(g.date)}${g.time?' · '+shT(g.time):''}`:'NEXT GAME',gL)}${box('TONIGHT',[].concat(focus?[focus]:[],open))}${box(g?'GAME DAY KEYS':'COACH IT',keys.length?keys:P.map(b=>DR(k,b.d).pts).filter(Boolean).slice(0,4))}</div>
     <div class="pf"><span>${esc(t.grade)} ${esc(t.short.toUpperCase())} · ${esc(String(P2P_SEASON).toUpperCase())}</span><span>COACH ${esc(coach.toUpperCase())}</span></div></div>`;
   const css=`@page{size:letter;margin:.35in}body{font-family:'Archivo',Arial,sans-serif}.pp{display:flex;flex-direction:column;gap:6px;font-size:10.5px;color:#111}
     .hdr{display:flex;align-items:stretch;background:#111;color:#fff;border-radius:9px;overflow:hidden}.hdr .tl{height:52px;width:auto;margin:8px 4px 8px 14px;align-self:center}.hdr .ht{flex:1;padding:8px 10px;align-self:center}
@@ -175,7 +175,7 @@ function shPracticeHtml(k,it,P,focus){const t=TEAMS[k];const g=shNextGame(k,it.d
     .bh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bh i{font-style:normal;background:#111;color:${t.c1};font-size:7.5px;font-weight:900;letter-spacing:.1em;padding:2px 6px;border-radius:3px}.bk.w .bh i{background:#555;color:#fff}.bk.s .bh i{background:${t.ink||t.c1};color:#fff}
     .bh b{font-size:13px;font-weight:900}.bh span{font-size:8.5px;font-weight:700;color:#777;letter-spacing:.06em}.bc{display:flex;gap:10px}.bc ul{margin:3px 0 1px 16px;padding:0;flex:1}.bc li{margin:1px 0;line-height:1.35}.pd{width:1.9in;flex:none}
     .wt{display:grid;grid-template-columns:64px 52px 1fr;border:1.5px dashed #aaa;border-radius:7px;align-items:center;padding:3px 0;color:#555}.wt b{text-align:center;font-size:12px}.wt span{text-align:center;font-size:8px;font-weight:800}.wt em{font-style:normal;font-weight:800;font-size:10.5px;padding-left:10px}
-    .fbs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px}.fb{border:1.5px solid #111;border-radius:7px;overflow:hidden}.fb h3{margin:0;background:#111;color:${t.c1};font-size:9px;font-weight:900;letter-spacing:.1em;padding:4px 8px}
+    .fbs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px}.fb{border:1.5px solid #111;border-radius:7px;overflow:hidden}.fb h3{margin:0;background:#111;color:${t.c1};font-size:9px;font-weight:900;letter-spacing:.1em;padding:4px 8px}.fb h3 img.bxl{height:14px;vertical-align:-3px;margin-right:6px;background:#fff;border-radius:3px;padding:1px 2px}
     .fb ul{margin:4px 6px 5px 18px;padding:0}.fb li{line-height:1.35;font-size:9.5px}.fb .rl{height:16px;border-bottom:1px solid #ccc;margin:0 8px}
     .pf{display:flex;justify-content:space-between;border-top:3px solid ${t.c1};padding-top:4px;font-size:8.5px;font-weight:800;letter-spacing:.1em;color:#555;margin-top:4px}`;
   return {title:`${t.short} ${t.grade} practice ${it.date||'sample'}`,css,body}}

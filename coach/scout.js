@@ -129,14 +129,14 @@ function scWire(){const d=document.querySelector('.scd');if(d)d.ontoggle=()=>LS.
 
 /* ---------- on paper (page 2 of the game plan) ---------- */
 function scSheetHtml(k,g){const D=scDive(k,g);const t=TEAMS[k];if(!D||D.none)return '';
-  return `<div class="scs"><div class="sh"><b>SCOUTING · ${esc(String(g.opp||'').toUpperCase())}</b><span>Coaches only · ${esc(D.O.d.season)} ${esc(D.O.team)} roster · from the Roster Deep Dive</span></div>
+  return `<div class="scs"><div class="sh"><b>${typeof shLogo==='function'?`<img class="scl" src="${shLogo(t)}" alt="">`:''}${typeof shOpp==='function'&&shOpp(k,g.opp||'').logo?`<img class="scl" src="${shAbs(shOpp(k,g.opp||'').logo)}" alt="">`:''}SCOUTING · ${esc(String(g.opp||'').toUpperCase())}</b><span>Coaches only · ${esc(D.O.d.season)} ${esc(D.O.team)} roster · from the Roster Deep Dive</span></div>
    <table><thead><tr><th>#</th><th>PLAYER · GRADE</th><th>HOW WE KNOW THEM</th><th>PAST TEAMS</th><th>NOTES</th></tr></thead><tbody>
    ${D.P.map(p=>`<tr><td class="no"></td><td class="pn">${esc(p.n)}${p.gr!=null?`<span class="gr">${p.gr?scOrd(p.gr):'K'}</span>`:''}</td>
      <td class="kn">${p.know.length?p.know.map(x=>`<div class="${x.hot?'hot':''}">${esc(x.t)}</div>`).join(''):'<span class="mu">No connection found</span>'}</td>
      <td class="pt">${p.pt.length?p.pt.map(esc).join('<br>'):'<span class="mu">none on file</span>'}${p.bb.length?`<div class="mu">Basketball: ${esc(p.bb.join('; '))}</div>`:''}</td><td class="wr"></td></tr>`).join('')}</tbody></table>
    <div class="chem"><b>Quick read:</b> ${D.qr.map(esc).join(' · ')}${D.info.length?' · '+D.info.map(esc).join(' · '):''}</div>${D.groups.length?`<div class="chem"><b>Played together before:</b> ${D.groups.slice(0,6).map(([l,L])=>`${esc(l)}: ${esc(L.join(', '))}`).join(' | ')}</div>`:''}
    <div class="ft">Grades are estimates from league history · siblings are shared rare last names, so double-check</div></div>`}
-const SC_SHEETCSS=`.scs{break-before:page;page-break-before:always;padding-top:4px}.scs .sh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:4px solid #111;padding-bottom:4px;margin-bottom:6px}.scs .sh b{font-size:18px;letter-spacing:.04em}.scs .sh span{font-size:11px;color:#444;font-weight:700}
+const SC_SHEETCSS=`.scs .sh img.scl{height:26px;vertical-align:-6px;margin-right:8px}.scs{break-before:page;page-break-before:always;padding-top:4px}.scs .sh{display:flex;justify-content:space-between;align-items:baseline;border-bottom:4px solid #111;padding-bottom:4px;margin-bottom:6px}.scs .sh b{font-size:18px;letter-spacing:.04em}.scs .sh span{font-size:11px;color:#444;font-weight:700}
   .scs table{width:100%;border-collapse:collapse;font-size:11px}.scs th{background:#111;color:#fff;font-size:9.5px;letter-spacing:.06em;padding:4px;text-align:left}.scs td{border:1px solid #999;padding:4px;vertical-align:top}
   .scs td.no{width:26px}.scs td.pn{font-weight:800;width:20%}.scs .gr{display:inline-block;margin-left:5px;font-size:9px;background:#eee;border-radius:3px;padding:0 4px}.scs td.kn .hot{color:#c8102e;font-weight:800}.scs td.pt{width:22%;font-size:10px}.scs td.wr{width:18%}
   .scs .mu{color:#777}.scs .chem{font-size:11px;margin-top:6px}.scs .ft{font-size:9px;color:#777;margin-top:6px}`;
