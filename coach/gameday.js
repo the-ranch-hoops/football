@@ -201,7 +201,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
     <p class="small">${({lineup:'The league’s Line Up Card, filled in from the rotation: last names, numbers, X for quarters sat, O / D / AP in the All Play Quarter. Four to a page; hand one to the ref.',stats:'For a parent or assistant on the sideline: quarters played from the rotation, then tally touchdowns, extra points, catches, flag pulls, interceptions and sacks.',plan:'For the coaches: positions by quarter, who sits, your keys and notes, and diagrams of the plays you picked.',parent:'The game-night picture for families: opponent, start and be-there time, and the Birdsall map with your field lit up and both sidelines marked (home takes the outside sideline). The message goes in the black box over the next game. Post it to News (alerts parents) or share it.'})[sheet]}</p>
     ${sheet==='parent'?`<div class="f" style="margin:6px 0 8px"><label for="gpPar">Message on the card (optional)</label><input id="gpPar" value="${esc(d.pnote||'')}" placeholder="Win and we’re in the semifinal"></div>`:''}
     <div class="stage" id="gdStage"><div id="gdScale"><iframe id="gdPrev" title="Sheet preview" scrolling="no"></iframe></div></div>
-    <div class="btnrow">${sheet==='parent'?`<button class="btn" id="gdPost" ${sample?'disabled':''}>📣 Post to News + alert</button><button class="btn ghost" id="gdShare">⬇ Save / share picture</button>`:`<button class="btn" id="gdPrint">🖨 Print this sheet</button>`}<span class="small" id="gdShM">${sheet==='parent'&&sample?'Posting is off for the sample game.':''}</span></div></div>`;
+    <div class="btnrow">${sheet==='parent'?`<button class="btn" id="gdPost" ${sample?'disabled':''}>📣 Post to News + alert</button><button class="btn ghost" id="gdShare">⬇ Save / share picture</button>`:`<button class="btn" id="gdPrint">🖨 Print this sheet</button>`}<button class="btn ghost" id="gdPrintAll">🖨 Print all four</button><span class="small" id="gdShM">${sheet==='parent'&&sample?'Posting is off for the sample game.':''}</span></div></div>`;
   gdPreview(k,g,ids,sit,pos,d,sheet);
   const on=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
   $('gdSel').onchange=e=>{LS.set('gd.'+k,e.target.value);gdSub(k,e.target.value);renderAll()};
@@ -230,6 +230,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
   on('[data-gpl]',b=>{const id=b.dataset.gpl;const L=(d.plays||[]).slice();const i=L.indexOf(id);if(i>=0)L.splice(i,1);else L.push(id);gdSave({plays:L})});
   on('[data-sh]',b=>{GD.sheet=b.dataset.sh;LS.set('gd.sheet',GD.sheet);renderAll()});
   if($('gpPar'))$('gpPar').onchange=()=>gdSave({pnote:$('gpPar').value});
+  $('gdPrintAll').onclick=()=>gdPrintAll(k,g,ids,sit,pos,d);
   if($('gdPrint'))$('gdPrint').onclick=()=>{const S=gdSheet(k,g,ids,sit,pos,d,sheet);printPage(S.title,S.css,S.body)};
   if($('gdShare'))$('gdShare').onclick=()=>pcShare(k,g,($('gpPar')||{}).value||d.pnote||'',$('gdShM'));
   if($('gdPost'))$('gdPost').onclick=()=>pcPost(k,g,($('gpPar')||{}).value||d.pnote||'',$('gdPost'),$('gdShM'))};
@@ -248,6 +249,24 @@ function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage')
 
 
 /* ---------- printouts ---------- */
+/* Print all four: lineup cards, stat sheet, game plan (with scouting) and the parent card in one print job.
+   Each sheet's CSS is scoped to its own wrapper so the sheets' class names don't collide. */
+function shScope(css,sc){let out='',i=0;const n=css.length;
+  while(i<n){const ob=css.indexOf('{',i);if(ob<0)break;const head=css.slice(i,ob).trim();let d=1,j=ob+1;while(j<n&&d){if(css[j]==='{')d++;else if(css[j]==='}')d--;j++}
+    const inner=css.slice(ob+1,j-1);
+    if(/^@page/.test(head)){}
+    else if(/^@media/.test(head))out+=`${head}{${shScope(inner,sc)}}`;
+    else if(/^@/.test(head))out+=`${head}{${inner}}`;
+    else out+=head.split(',').map(x=>{x=x.trim();return /^(html|body)$/.test(x)?'.'+sc:/^(html|body)\b/.test(x)?'.'+sc+x.replace(/^(html|body)/,''):'.'+sc+' '+x}).join(',')+`{${inner}}`;
+    i=j}
+  return out}
+function gdPrintAll(k,g,ids,sit,pos,d){
+  const parts=['lineup','stats','plan'].map(v=>{const S=gdSheet(k,g,ids,sit,pos,d,v);return {v,css:S.css,body:S.body}});
+  parts.push({v:'parent',css:PCCSS,body:`<div class="pcw"><div style="zoom:.5;width:1080px">${parentCardHtml(k,g,d.pnote||'')}</div></div>`});
+  /* browsers print one page size per job, so the set prints portrait; the stat sheet fits a portrait page */
+  const css='@page{size:letter;margin:.3in}'+parts.map(p=>`.sc-${p.v}{break-after:page}${shScope(p.css,'sc-'+p.v)}`).join('\n')+'.sc-parent .pcw{display:flex;justify-content:center}.sc-parent{break-after:auto}';
+  const t=TEAMS[k];printPage(`Game day ${t.short} ${t.grade} ${g.date} vs ${g.opp||''}`,css,parts.map(p=>`<div class="sc-${p.v}">${p.body}</div>`).join(''))}
+
 // Add a play from the team's Playbook to the game plan.
 /* The default lineup (teams/<k>/hub/rules → lineup): sits, positions and defense labels by player.
    A new game starts from it. Players who aren't here drop out and the empty spots are filled the usual way;
@@ -310,10 +329,24 @@ function gdPlaysPicker(PB,chosen){const sd=GD.pside==='D'?'D':'O';const L=PB.fil
 function gdPlaysFilter(){const f=GD.pform||'',q=(GD.pq||'').trim().toLowerCase();let n=0;document.querySelectorAll('.gdplist [data-gpl]').forEach(b=>{const ok=(!f||b.dataset.f===f)&&(!q||b.dataset.t.includes(q));b.style.display=ok?'':'none';if(ok)n++})}
 function gpPick(k,side,ta){if(typeof pbPlays!=='function')return '';pbSub(k);const L=pbPlays(k).filter(p=>p.side===side);if(!L.length)return '';
   return `<select data-gpk="${ta}" aria-label="Add from playbook" style="margin-top:4px"><option value="">+ Add from playbook…</option>${L.map(p=>`<option value="${esc(pbLabel(p))}">${esc(pbLabel(p))}</option>`).join('')}</select>`}
-function printPage(title,css,body){const w=window.open('','_blank');if(!w){alert('Your browser blocked the new tab. Allow pop-ups for this site and try again.');return}
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}${css}
-    .bar{position:sticky;top:0;background:#eee;padding:8px;text-align:center}.bar button{font:inherit;font-weight:700;padding:8px 14px}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()">Print</button></div>${body}<script>setTimeout(function(){print()},500)<\/script></body></html>`);
-  w.document.close()}
+/* Printouts open inside the app (full-screen sheet with Back and Print), not in a new window: an app installed on a
+   phone's home screen has no way back from a new window. */
+function printPage(title,css,body){
+  const doc=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}${css}</style></head><body>${body}</body></html>`;
+  let ov=document.getElementById('prOv');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='prOv';
+  ov.innerHTML=`<div class="prbar"><button class="btn ghost sm" id="prBack">← Back to the Hub</button><b>${esc(title)}</b><button class="btn sm" id="prGo">🖨 Print</button></div><div class="prwrap" id="prWrap"><iframe id="prFr" title="${esc(title)}"></iframe></div>`;
+  document.body.appendChild(ov);document.documentElement.classList.add('prOpen');
+  const fr=ov.querySelector('#prFr'),wrap=ov.querySelector('#prWrap'),W=816;
+  const fit=()=>{const vw=wrap.clientWidth-16,sc=Math.min(1,vw/W);let h=1100;try{h=fr.contentDocument.documentElement.scrollHeight}catch(e){}
+    fr.style.width=W+'px';fr.style.height=h+'px';fr.style.transform=`scale(${sc})`;fr.parentNode.style.height=(h*sc)+'px';fr.parentNode.style.width=(W*sc)+'px'};
+  const sizer=document.createElement('div');sizer.className='prsz';wrap.appendChild(sizer);sizer.appendChild(fr);
+  const go=()=>{try{fr.contentWindow.focus();fr.contentWindow.print()}catch(e){window.print()}};
+  const close=()=>{ov.remove();document.documentElement.classList.remove('prOpen');window.removeEventListener('resize',fit)};
+  ov.querySelector('#prBack').onclick=close;ov.querySelector('#prGo').onclick=go;window.addEventListener('resize',fit);
+  fr.onload=()=>{fit();const d=fr.contentDocument;(d.fonts&&d.fonts.ready?d.fonts.ready:Promise.resolve()).then(()=>{setTimeout(fit,50);
+    const imgs=[...d.images].filter(i=>!i.complete);Promise.all(imgs.map(i=>new Promise(r=>{i.onload=i.onerror=r}))).then(()=>{fit();setTimeout(go,300)})})};
+  fr.srcdoc=doc}
 function gHead(k,g){const t=TEAMS[k];return {t,opp:g.opp||'TBD',date:longD(g.date),start:g.time?t12(g.time):'TBD',field:g.field||'',line:g.ha==='AWAY'?'Bottom line (away)':'Top line (home)'}}
 // The league's own "Pylon-2-Pylon Youth Flag Football Line Up Card", four to a page like the P2P printable:
 // last names, numbers, X in "Quarters Did Not Play", and O / D / AP in the All Play Quarter.

@@ -255,3 +255,19 @@ textarea.big{width:100%;min-height:88px}
 .gdpop .gpr button.on{background:var(--c1);color:var(--on1,#fff);border-color:var(--c1)}
 .gdpop .gpr button.pl{background:var(--pc);color:var(--pt);border-color:transparent;opacity:.55}.gdpop .gpr button.pl.on{opacity:1;outline:3px solid var(--ink,#111);outline-offset:1px}
 .gdpop .gpw input{flex:3;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;text-transform:uppercase}
+
+/* write-in drills and default plan */
+.cdf{border:1px dashed var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#fafaf7;display:grid;gap:6px}
+.cdf .f{margin:0}.cdf textarea,.cdf input:not([type=number]){width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
+.cdr{display:flex;gap:8px;align-items:center}.cdr select{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.defbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:#f4f1e6}.defbar .btnrow{margin:0}
+
+/* in-app printout */
+#prOv{position:fixed;inset:0;z-index:9999;background:#5c5c5c;display:flex;flex-direction:column}
+#prOv .prbar{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line)}
+#prOv .prbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;text-align:center}
+#prOv .prwrap{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px}
+#prOv .prsz{position:relative;overflow:hidden;margin:0 auto}
+#prOv iframe{border:0;background:#fff;transform-origin:0 0;display:block;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+html.prOpen,html.prOpen body{overflow:hidden}
+@media print{html.prOpen body>*:not(#prOv){display:none!important}#prOv{position:static;background:#fff}#prOv .prbar{display:none}#prOv .prwrap{padding:0;overflow:visible}#prOv iframe{transform:none!important;box-shadow:none}}

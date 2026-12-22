@@ -46,9 +46,22 @@ const SAMPLE_PR={id:'sample',sample:true,date:'',start:'17:30',loc:''};
 const PR={sel:null,data:{},on:{},msg:''};
 function prSub(k){if(PR.on[k])return;PR.on[k]=FB.db.doc(`teams/${k}/hub/practice`).onSnapshot(s=>{PR.data[k]=s.exists?s.data():{};if(H.view==='practice'&&H.k===k)renderSoon()},e=>{PR.data[k]=PR.data[k]||{};if(e&&e.code==='permission-denied'){H.denied=true;banner()}})}
 function prDoc(k){return PR.data[k]||{}}
+/* Coach-added (written-in) drills live in the team's own practice doc (drills:[…]), so every coach on that team can pick them. */
+function customDrills(k,all){return ((prDoc(k||H.k).drills)||[]).filter(x=>x&&x.id&&(all||!x.gone)).map(x=>Object.assign({lv:['beg','int','adv'],tags:[],how:'',pts:'',min:8},x,{custom:1}))}
+function allDrills(k){return DRILLS.concat(customDrills(k))}
+function cdAdd(k,dr){return prSave(k,{drills:(prDoc(k).drills||[]).concat(dr)})}
+function cdDel(k,id){return prSave(k,{drills:(prDoc(k).drills||[]).map(x=>x.id===id?Object.assign({},x,{gone:true}):x)})}  // hidden, so plans that use it keep its name
+function cdForm(pre,cat){return `<div class="cdf" id="${pre}F"><div class="f"><label for="${pre}N">Drill name</label><input id="${pre}N" placeholder="e.g. Sharks and minnows"></div>
+   <div class="cdr"><select id="${pre}C" aria-label="Category">${Object.entries(PCAT).map(([v,l])=>`<option value="${v}" ${v===cat?'selected':''}>${esc(l)}</option>`).join('')}</select>
+    <label class="small"><input type="number" id="${pre}M" min="1" max="60" value="8" style="width:56px"> min</label></div>
+   <textarea id="${pre}H" rows="2" placeholder="How to run it (optional)"></textarea><input id="${pre}P" placeholder="Coaching point (optional)">
+   <div class="btnrow"><button class="btn sm" id="${pre}S">Add to the drill library</button><button class="btn ghost sm" id="${pre}X">Cancel</button><span class="small" id="${pre}Msg">Every coach on this team will be able to pick it.</span></div></div>`}
+function cdRead(pre,k){const n=$(pre+'N').value.trim();if(!n){$(pre+'Msg').textContent='Give it a name first.';$(pre+'N').focus();return null}
+  const dup=allDrills(k).find(x=>x.n.toLowerCase()===n.toLowerCase());if(dup)return dup;
+  return {id:'c_'+rid(),n,cat:$(pre+'C').value,min:Math.max(1,+$(pre+'M').value||8),how:$(pre+'H').value.trim(),pts:$(pre+'P').value.trim(),lv:['beg','int','adv'],tags:[],by:myName(),team:k,at:Date.now()}}
 function prSave(k,patch){const d=Object.assign({},prDoc(k),patch,{at:Date.now(),by:H.me});PR.data[k]=d;renderSoon();return FB.db.doc(`teams/${k}/hub/practice`).set(d).catch(e=>toast('Didn’t save: '+(e.code||e.message)))}
 function playDrills(k){return (typeof pbPlays==='function'?pbPlays(k):[]).filter(p=>p.side!=='X').map(p=>({id:'play:'+p.id,n:`${p.side==='D'?'Defense':'Play'} ${p.num?p.num+' ':''}${p.name||''}`.trim(),cat:p.side==='D'?'flags':'off',min:6,tags:['Plays'],how:p.desc||'Walk it through, then full speed.',pts:p.reads||'',play:p.id}))}
-function DR(k,id){return DRILLS.find(x=>x.id===id)||playDrills(k).find(x=>x.id===id)||{n:'(removed drill)',cat:'team',how:'',pts:''}}
+function DR(k,id){return allDrills(k).find(x=>x.id===id)||customDrills(k,1).find(x=>x.id===id)||playDrills(k).find(x=>x.id===id)||{n:'(removed drill)',cat:'team',how:'',pts:''}}
 function prNotes(k){return (prDoc(k).notes||[]).slice()}
 function noteTagsOf(n){if(n.tags&&n.tags.length)return n.tags;const t=[];const K=[[/flag|pull|tackl/i,'Flag pulling'],[/cover|\bman\b|man.to.man|\bzone|wide open|got open|left open/i,'Pass coverage'],[/rush|blitz|sack/i,'Rushing the QB'],[/catch|drop|hands/i,'Catching'],[/route|slant|cut/i,'Routes'],[/snap|center|exchange/i,'Snaps'],[/throw|qb|pass/i,'QB throws'],[/hand ?off|pitch|fake|fumbl/i,'Handoffs'],[/spac|motion|line up|align/i,'Spacing'],[/penalt|offside|false start|flag guard/i,'Penalties'],[/\bplays?\b|play.?call|\bcalls?\b/i,'Plays'],[/extra point|\bxps?\b|\bpats?\b|conversion/i,'Extra points'],[/tired|condition|winded|\bruns?\b|running/i,'Conditioning']];
   K.forEach(([re,tag])=>{if(re.test(n.text||'')&&!t.includes(tag))t.push(tag)});return t}
@@ -94,18 +107,22 @@ RENDER.practice=function(){const k=H.k,t=T();prSub(k);if(typeof pbSub==='functio
   if(it)prWire(k,it,plans)};
 function prPlanHtml(k,it,saved){const t=T(),len=prLen(k),end=prEnd(it,k);const isSug=!(saved&&(saved.blocks||[]).length);
   // A practice with no plan of its own starts from the sample plan, if the coaches made one.
-  const base=!isSug?null:(!it.sample&&((prDoc(k).plans||{}).sample||{}).blocks||[]).length?prDoc(k).plans.sample:null;
-  const B=isSug?(base?JSON.parse(JSON.stringify(base.blocks)):prSuggest(k,len)):saved.blocks;if(base)PR.msg='Started from your sample plan.';PR.cur=JSON.parse(JSON.stringify(B));
-  const opts=DRILLS.concat(playDrills(k));let m0=0;const tot=B.reduce((a,b)=>a+(+b.m||0),0);
+  const def=prDef(k);
+  const base=!isSug?null:def?def:(!it.sample&&((prDoc(k).plans||{}).sample||{}).blocks||[]).length?prDoc(k).plans.sample:null;
+  const B=isSug?(base?JSON.parse(JSON.stringify(base.blocks)):prSuggest(k,len)):saved.blocks;if(base)PR.msg=base===def?'Started from your default plan.':'Started from your sample plan.';PR.cur=JSON.parse(JSON.stringify(B));
+  const opts=allDrills(k).concat(customDrills(k,1).filter(x=>x.gone&&B.some(b=>b.d===x.id)),playDrills(k));let m0=0;const tot=B.reduce((a,b)=>a+(+b.m||0),0);
   return `<div class="panel"><h2>${it.cancelled?'<s>':''}${it.sample?'Sample practice plan':'Practice plan · '+esc(longD(it.date))}${it.cancelled?'</s>':''} <span class="r">${len} min${it.sample?'':' · '+t12(it.start)+'–'+t12(end)}${it.loc?' · '+esc(it.loc):''}</span></h2>
-   ${it.sample?'<div class="sampleban"><b>Sample plan.</b> Edit it like a real one: swap drills, change minutes, add notes, then Save. Every practice you schedule starts from it.</div>':''}
+   <div class="defbar">${def?`<span class="small">📌 Default plan: ${def.blocks.length} blocks, set by ${esc(def.by||'a coach')} ${new Date(def.at).toLocaleDateString(undefined,{month:'numeric',day:'numeric'})}. New practices start from it.</span>`:`<span class="small">No default plan yet. Build one you like and set it as the default; every new ${len}-minute practice starts from it.</span>`}
+    <span class="btnrow"><button class="btn ghost sm" id="prDefSet">📌 Set as our default plan</button>${def?'<button class="btn ghost sm" id="prDefUse">↺ Start over from the default</button>':''}</span></div>
+   ${it.sample?'<div class="sampleban"><b>Sample plan.</b> Edit it like a real one: swap drills, change minutes, add notes, then Save. Practices you schedule start from it, unless you set a default plan (that comes first).</div>':''}
    ${it.cancelled?'<p class="small"><b>This practice is cancelled.</b> You can still plan it if it comes back.</p>':''}
    <div class="f"><label for="prFocus">Focus</label><input id="prFocus" value="${esc((saved||{}).focus||'')}" placeholder="${esc(openTagsOf(k).slice(0,3).join(', ')||'e.g. catching, rush from the mark')}"></div>
    <div class="tl">${B.map((b,i)=>`<div style="flex:${b.m}" class="${i%2?'a':'b'}" title="${esc(DR(k,b.d).n)}">${esc(DR(k,b.d).n)}</div>`).join('')}</div>
    <p class="small">${isSug&&!base?'<b>Suggested plan.</b> Change anything, then Save. ':''}${tot} of ${len} min planned${tot!==len?` · <b style="color:var(--bad,#b3261e)">${tot>len?'over':'under'} by ${Math.abs(tot-len)}</b>`:''}${PR.msg?' · '+esc(PR.msg):''}</p>
    ${B.map((b,i)=>{const s=m0;m0+=(+b.m||0);const d=DR(k,b.d);return `<div class="blk"><div class="tm">${it.sample?s+'′':t12(prTime(it.start,s)).replace(/ [AP]M/,'')}</div>
      <div><div class="small bcat">${esc(PCAT[d.cat]||'')}</div>
-      <select data-bi="${i}" data-bf="d" aria-label="Drill">${Object.keys(PCAT).map(c=>{const g=opts.filter(x=>!x.play&&x.cat===c&&(drFits(k,x)||x.id===b.d));return g.length?`<optgroup label="${esc(PCAT[c])}">${g.map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}${x.yt?' ▶':''}</option>`).join('')}</optgroup>`:''}).join('')}${opts.some(x=>x.play)?`<optgroup label="Playbook">${opts.filter(x=>x.play).map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}</option>`).join('')}</optgroup>`:''}</select>
+      <select data-bi="${i}" data-bf="d" aria-label="Drill">${Object.keys(PCAT).map(c=>{const g=opts.filter(x=>!x.play&&x.cat===c&&(drFits(k,x)||x.id===b.d));return g.length?`<optgroup label="${esc(PCAT[c])}">${g.map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}${x.yt?' ▶':''}${x.custom?' ✎':''}</option>`).join('')}</optgroup>`:''}).join('')}${opts.some(x=>x.play)?`<optgroup label="Playbook">${opts.filter(x=>x.play).map(x=>`<option value="${esc(x.id)}" ${x.id===b.d?'selected':''}>${esc(x.n)}</option>`).join('')}</optgroup>`:''}<option value="__new">✎ Write in a drill…</option></select>
+      ${PR.wi===i?cdForm('wi',d.cat):''}
       ${d.how||d.pts||d.yt?`<details class="bhow"><summary class="small">How to run it${d.yt?' · ▶ video':''}</summary><div class="small">${esc(d.how||'')}${d.pts?'<br><i>Coach it:</i> '+esc(d.pts):''}${d.yt?` <a href="${esc(d.yt)}" target="_blank" rel="noopener">▶ Watch it</a>`:''}</div></details>`:''}
       ${d.play&&typeof pbDiagram==='function'?`<div style="max-width:260px;margin-top:6px">${pbDiagram(k,d.play,{small:true})}</div>`:''}
       <input data-bi="${i}" data-bf="note" value="${esc(b.note||'')}" placeholder="Note (groups, who, tweak)" class="bnote"></div>
@@ -114,7 +131,9 @@ function prPlanHtml(k,it,saved){const t=T(),len=prLen(k),end=prEnd(it,k);const i
    <div class="btnrow"><button class="btn ghost sm" id="bAdd">+ Add block</button><button class="btn ghost sm" id="bSug">↻ Rebuild from notes</button><button class="btn ghost sm" id="bLast">⧉ Copy last plan</button></div>
    <div class="btnrow"><button class="btn" id="prSave">${isSug?'Save this plan':'Save changes'}</button><button class="btn ghost" id="prPrint">🖨 Print plan</button><span class="small" id="prMsg"></span></div></div>`}
 function prWire(k,it,plans){const P=PR.cur;const save=()=>{const p=Object.assign({},plans);p[it.id]={blocks:P,focus:$('prFocus').value.trim(),at:Date.now(),by:myName()};return prSave(k,{plans:p})};
-  document.querySelectorAll('[data-bf]').forEach(el=>el.onchange=()=>{const b=P[+el.dataset.bi],f=el.dataset.bf;b[f]=f==='m'?Math.max(1,+el.value||1):el.value;save()});
+  document.querySelectorAll('[data-bf]').forEach(el=>el.onchange=()=>{const b=P[+el.dataset.bi],f=el.dataset.bf;
+    if(f==='d'&&el.value==='__new'){PR.wi=+el.dataset.bi;el.value=b.d;renderAll();setTimeout(()=>$('wiN')&&$('wiN').focus(),30);return}
+    b[f]=f==='m'?Math.max(1,+el.value||1):el.value;save()});
   document.querySelectorAll('[data-bx]').forEach(b=>b.onclick=()=>{P.splice(+b.dataset.bx,1);save()});
   document.querySelectorAll('[data-bu]').forEach(b=>b.onclick=()=>{const i=+b.dataset.bu;if(i>0){[P[i-1],P[i]]=[P[i],P[i-1]];save()}});
   $('bAdd').onclick=()=>{P.push({d:'f_lane',m:8,note:''});save()};
@@ -122,8 +141,16 @@ function prWire(k,it,plans){const P=PR.cur;const save=()=>{const p=Object.assign
   $('bLast').onclick=()=>{const prev=Object.entries(plans).filter(([id,p])=>id!==it.id&&p&&(p.blocks||[]).length).sort((a,b)=>(b[1].at||0)-(a[1].at||0))[0];
     if(!prev){$('prMsg').textContent='No earlier saved plan yet.';return}P.splice(0,P.length,...JSON.parse(JSON.stringify(prev[1].blocks)));save()};
   $('prFocus').onchange=save;
+  if($('wiF')){const i=PR.wi;$('wiM').value=P[i]?P[i].m:8;$('wiX').onclick=()=>{PR.wi=null;renderAll()};
+    $('wiS').onclick=async()=>{const dr=cdRead('wi',k);if(!dr||!P[i])return;PR.wi=null;const isNew=!dr.custom&&!DRILLS.includes(dr);
+      P[i].d=dr.id;P[i].m=+$('wiM').value||P[i].m;await save();
+      if(isNew){await cdAdd(k,dr);toast('Added to your team’s drill library.')}else toast('That drill is already in the library, so it’s used here.')}}
+  $('prDefSet').onclick=async()=>{const D=prDoc(k),def=Object.assign({},D.def||{});def[prLen(k)]={blocks:JSON.parse(JSON.stringify(P)),focus:$('prFocus').value.trim(),at:Date.now(),by:myName()};
+    const p=Object.assign({},plans);p[it.id]={blocks:P,focus:$('prFocus').value.trim(),at:Date.now(),by:myName()};await prSave(k,{def,plans:p});toast('Saved as the default plan. New practices start from it.')};
+  if($('prDefUse'))$('prDefUse').onclick=()=>{if(!sure($('prDefUse')))return;const d=prDef(k);if(!d)return;P.splice(0,P.length,...JSON.parse(JSON.stringify(d.blocks)));$('prFocus').value=d.focus||'';save()};
   $('prSave').onclick=async()=>{await save();$('prMsg').textContent='Saved for every coach on the team.'};
   $('prPrint').onclick=()=>prPrint(k,Object.assign({},it,{end:prEnd(it,k)}),P,$('prFocus').value.trim())}
+function prDef(k){const d=(prDoc(k).def||{})[prLen(k)];return d&&(d.blocks||[]).length?d:null}
 function prPrint(k,it,P,focus){const t=TEAMS[k];let m0=0;
   const rows=P.map(b=>{const s=m0;m0+=(+b.m||0);const d=DR(k,b.d);return `<tr><td class="tm">${it.sample?s+' min in':t12(prTime(it.start,s))}<br><span>${b.m} min</span></td><td><div class="ct">${esc(PCAT[d.cat]||'')}</div><div class="nm">${esc(d.n)}</div><div>${esc(d.how||'')}</div>${d.pts?`<div class="pt">Coach it: ${esc(d.pts)}</div>`:''}${d.play&&typeof pbDiagram==='function'?`<div style="width:2.6in;margin-top:4px">${pbDiagram(k,d.play,{small:true,print:true})}</div>`:''}${b.note?`<div class="nt">${esc(b.note)}</div>`:''}</td></tr>`}).join('');
   printPage(`${t.short} ${t.grade} practice ${it.date}`,`.hd{display:flex;align-items:center;gap:12px;border-bottom:5px solid ${t.c1};padding-bottom:6px}.hd img{height:56px}.hd h1{margin:0;font-size:28px}.hd div div{font-size:12px;font-weight:700;color:#444}
@@ -135,16 +162,22 @@ function prPrint(k,it,P,focus){const t=TEAMS[k];let m0=0;
 function drLibDraw(k){const el=$('drLib');if(!el)return;const lv=PR.lv||lvOf(k),c=PR.dc||'';
   const hint={beg:'1st/2nd: fun, short, lots of touches.',int:'3rd/4th: real routes and reads; rush timing, zone vs man.',adv:'5th/6th: route timing, spacing, concepts and reads.'}[lv]||'';
   el.innerHTML=`<h2>Drill library <span class="r" id="drN"></span></h2>
+   ${PR.lib?cdForm('lb',c||'ball'):'<div class="btnrow" style="margin:0 0 6px"><button class="btn ghost sm" id="drAdd">✎ Add a drill that isn’t here</button></div>'}
    <div class="drf"><select id="drLv" aria-label="Level">${Object.entries(LV).map(([v,l])=>`<option value="${v}" ${lv===v?'selected':''}>${esc(l)}</option>`).join('')}<option value="all" ${lv==='all'?'selected':''}>All levels</option></select>
-    <select id="drC" aria-label="Category"><option value="">Every category</option>${Object.entries(PCAT).filter(([v])=>DRILLS.some(d=>d.cat===v)).map(([v,l])=>`<option value="${v}" ${c===v?'selected':''}>${esc(l)}</option>`).join('')}</select>
+    <select id="drC" aria-label="Category"><option value="">Every category</option><option value="mine" ${c==='mine'?'selected':''}>✎ Added by our coaches</option>${Object.entries(PCAT).filter(([v])=>allDrills(k).some(d=>d.cat===v)).map(([v,l])=>`<option value="${v}" ${c===v?'selected':''}>${esc(l)}</option>`).join('')}</select>
     <input id="drQ" type="search" value="${esc(PR.dq||'')}" placeholder="Search (route, rush…)"></div>
    <p class="small drh">${esc(hint)} Tap a drill for how to run it. ▶ = demo video on YouTube (watch before you share).</p>
    <div class="drlist" id="drList"></div>`;
+  if($('drAdd'))$('drAdd').onclick=()=>{PR.lib=1;drLibDraw(k);$('lbN').focus()};
+  if($('lbF')){$('lbX').onclick=()=>{PR.lib=0;drLibDraw(k)};$('lbS').onclick=async()=>{const dr=cdRead('lb',k);if(!dr)return;
+    if(dr.custom||DRILLS.includes(dr)){$('lbMsg').textContent='“'+dr.n+'” is already in the library.';return}
+    await cdAdd(k,dr);PR.lib=0;PR.dq='';PR.dc='mine';drLibDraw(k);toast('Added to your team’s drill library.')}}
   $('drLv').onchange=e=>{PR.lv=e.target.value;drLibDraw(k)};$('drC').onchange=e=>{PR.dc=e.target.value;drLibList(k)};
   $('drQ').oninput=()=>{PR.dq=$('drQ').value;clearTimeout(PR.dqt);PR.dqt=setTimeout(()=>drLibList(k),150)};drLibList(k)}
 function drLibList(k){const lv=PR.lv||lvOf(k),q=(PR.dq||'').toLowerCase(),c=PR.dc||'';
-  const L=DRILLS.filter(d=>(lv==='all'||(d.lv||[]).includes(lv))&&(!c||d.cat===c)&&(!q||(d.n+' '+d.how+' '+(d.tags||[]).join(' ')).toLowerCase().includes(q)));
-  $('drN').textContent=`${L.length} of ${DRILLS.length}`;
-  $('drList').innerHTML=L.map(d=>`<details class="drl"><summary><b>${esc(d.n)}</b><span class="small">${d.min}′ · ${esc(PCAT[d.cat]||'')}</span>${d.yt?`<a class="drv" href="${esc(d.yt)}" target="_blank" rel="noopener" title="${esc(d.ytT||'Demo video')}" aria-label="Demo video: ${esc(d.n)}">▶</a>`:''}</summary>
-    <div class="small">${esc(d.how)}</div>${d.pts?`<div class="small"><i>Coach it:</i> ${esc(d.pts)}</div>`:''}${(d.lv||[]).length<3?`<div class="small">Levels: ${(d.lv||[]).map(x=>esc(LV[x].split(' ·')[0])).join(', ')}</div>`:''}</details>`).join('')||'<p class="small">No drills match.</p>';
-  $('drList').querySelectorAll('.drv').forEach(a=>a.onclick=e=>e.stopPropagation())}
+  const A=allDrills(k);const L=A.filter(d=>(c==='mine'?d.custom:(lv==='all'||(d.lv||[]).includes(lv))&&(!c||d.cat===c))&&(!q||(d.n+' '+d.how+' '+(d.tags||[]).join(' ')).toLowerCase().includes(q)));
+  $('drN').textContent=`${L.length} of ${A.length}`;
+  $('drList').innerHTML=L.map(d=>`<details class="drl"><summary><b>${esc(d.n)}</b><span class="small">${d.custom?'✎ ':''}${d.min}′ · ${esc(PCAT[d.cat]||'')}</span>${d.yt?`<a class="drv" href="${esc(d.yt)}" target="_blank" rel="noopener" title="${esc(d.ytT||'Demo video')}" aria-label="Demo video: ${esc(d.n)}">▶</a>`:''}</summary>
+    <div class="small">${esc(d.how||(d.custom?'No how-to written yet.':''))}</div>${d.custom?`<div class="small">Added by ${esc(d.by||'a coach')}${H.admin||d.by===myName()?` · <button class="btn ghost sm" data-cdx="${esc(d.id)}">Remove</button>`:''}</div>`:''}${d.pts?`<div class="small"><i>Coach it:</i> ${esc(d.pts)}</div>`:''}${(d.lv||[]).length<3?`<div class="small">Levels: ${(d.lv||[]).map(x=>esc(LV[x].split(' ·')[0])).join(', ')}</div>`:''}</details>`).join('')||'<p class="small">No drills match.</p>';
+  $('drList').querySelectorAll('.drv').forEach(a=>a.onclick=e=>e.stopPropagation());
+  $('drList').querySelectorAll('[data-cdx]').forEach(b=>b.onclick=()=>{if(!sure(b))return;cdDel(k,b.dataset.cdx);setTimeout(()=>drLibList(k),50)})}
