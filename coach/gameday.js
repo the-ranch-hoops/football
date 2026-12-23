@@ -166,7 +166,7 @@ RENDER.game=function(){const k=H.k,t=T();if(typeof prSub==='function')prSub(k);i
     ${sampleR?'<div class="sampleban">No roster yet, so eight sample players fill in. Add players on the <b>Roster</b> tab.</div>':''}
     <div class="fields"><div class="f w4"><label for="gdSel">Game</label><select id="gdSel">${G.map(x=>`<option value="${esc(x.id)}" ${x.id===gid?'selected':''}>${esc(fmtD(x.date))} · ${x.ha==='AWAY'?'@':'vs'} ${esc(x.opp||'TBD')}${x.sample?' (sample)':''}</option>`).join('')}</select></div></div>
     <div class="gfacts"><div><span>Date</span><b>${esc(longD(g.date))}</b></div><div><span>Starts</span><b>${g.time?esc(t12(g.time)):'TBD'}</b></div><div><span>Arrive by</span><b>${esc(ab||'—')}</b></div><div><span>Field</span><b>${esc(g.field||'TBD')}</b></div>
-     <div class="w2"><span>Opponent</span><b>${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</b></div><div class="w2"><span>Bracket line</span><b>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</b>${g.fall?`<div class="small">Last fall: ${esc(g.fall)}</div>`:''}</div></div>
+     <div class="w2"><span>Opponent</span><b>${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${esc(g.opp||'TBD')}</b></div><div class="w2"><span>Bracket line</span><b>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</b>${g.fall?`<div class="small">Last fall: ${esc(g.fall)}</div>`:''}</div></div>
     ${sample?'':'<div class="btnrow"><button class="btn ghost sm" id="gdEdit">Edit this game on the Schedule tab</button></div>'}</div>
    <div class="panel"><h2>Coach’s notes for this game <span class="r">print on the game plan</span></h2>
     <textarea class="big" id="gdNote" rows="4" placeholder="Matchups, what they ran last week… Directions work too: “Brody never plays C”, “only Nico and Lucas play Q”, “Weston always plays S”.">${esc(d.gnote||'')}</textarea>
@@ -432,7 +432,7 @@ function fieldSvg(t,g){const c1=t.c1,c2=t.c2,on=t.on1;const W=928,H=300,ez=96,x0
    <text x="${mid}" y="${H/2+4}" fill="#fff" font-size="${g.field?96:64}" font-weight="900" text-anchor="middle" dominant-baseline="middle" font-family="'Saira Extra Condensed',Impact,Arial,sans-serif">${g.field?'FIELD '+esc(g.field):'FIELD TBD'}</text></svg>`}
 const pcT=hm=>{const x=t12(hm).split(' ');return esc(x[0])+(x[1]?`<small>${esc(x[1])}</small>`:'')};
 function parentCardHtml(k,g,note){const t=TEAMS[k],arr=+((H.tinfo[k]||{}).arrive||0);const ab=g.time&&arr?t12(addMin(g.time,-arr)):'';
-  return `<div class="pc" style="--c1:${t.c1};--c2:${t.c2};--on1:${t.on1}"><div class="pc-top"><img src="../${t.path}/logo.png" alt=""><div><div class="pc-k">${esc(t.short)} ${esc(t.grade)} · Game night</div><div class="pc-o">${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</div></div></div>
+  return `<div class="pc" style="--c1:${t.c1};--c2:${t.c2};--on1:${t.on1}"><div class="pc-top"><img src="../${t.path}/logo.png" alt=""><div><div class="pc-k">${esc(t.short)} ${esc(t.grade)} · Game night</div><div class="pc-o">${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${esc(g.opp||'TBD')}</div></div></div>
     <div class="pc-d">${esc(longD(g.date))}</div>
     <div class="pc-row"><div><span>Starts</span><b>${g.time?pcT(g.time):'TBD'}</b></div>${ab?`<div><span>Arrive by</span><b>${pcT(addMin(g.time,-arr))}</b></div>`:''}<div><span>Field</span><b>${esc(g.field||'TBD')}</b></div></div>
     ${fieldSvg(t,g)}
