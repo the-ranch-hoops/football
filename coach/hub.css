@@ -357,3 +357,26 @@ html.prOpen,html.prOpen body{overflow:hidden}
   #mbar .tab img{height:26px;width:30px}
   #mbar .tab.on span{white-space:nowrap}
 }
+/* ---------- phones: bottom tab bar ---------- */
+@media (max-width:640px){
+  #mbar .nav{display:none}
+  #mbar .teams{padding-top:8px}
+  body.hasbn{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  #bnav{position:fixed;left:0;right:0;bottom:0;z-index:45;display:flex;background:#101410;border-top:1px solid #2a302a;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  #bnav button{flex:1 1 0;min-width:0;border:0;background:none;color:#9aa19a;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit;font-size:11.5px;font-weight:700;padding:4px 2px;position:relative;cursor:pointer}
+  #bnav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  #bnav button.on{color:#9fe0a8}
+  #bnav .pb,#bnMore .pb{position:absolute;top:0;left:calc(50% + 6px);margin:0}
+  #bnav .pb.dot{min-width:10px;width:10px;height:10px;padding:0;font-size:0}
+  #bnMore{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+  .bnsheet{width:100%;background:var(--card);color:var(--ink);border-radius:16px 16px 0 0;padding:14px 14px calc(84px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(0,0,0,.3)}
+  .bnhd{display:flex;align-items:center;gap:10px;margin-bottom:10px}.bnhd b{font-size:16px}.bnhd .btn{margin-left:auto}
+  .bngrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .bngrid button{position:relative;border:1px solid var(--line);background:var(--soft);color:inherit;border-radius:12px;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .bngrid button.on{border-color:#2f8a3e;color:#2f8a3e}
+  .bngrid button.pin{border-color:#2f8a3e;background:color-mix(in srgb,#2f8a3e 14%,var(--soft))}
+  .bngrid em{position:absolute;top:5px;right:8px;font-style:normal;font-weight:900;color:#2f8a3e}
+  .gdpop{z-index:60}
+}
+@media (max-width:640px){body.hasbn .toast{bottom:calc(86px + env(safe-area-inset-bottom))}}
+#bnav .pb[hidden],#bnMore .pb[hidden]{display:none}
