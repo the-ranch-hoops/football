@@ -380,3 +380,12 @@ html.prOpen,html.prOpen body{overflow:hidden}
 }
 @media (max-width:640px){body.hasbn .toast{bottom:calc(86px + env(safe-area-inset-bottom))}}
 #bnav .pb[hidden],#bnMore .pb[hidden]{display:none}
+/* phones: one-row header like the basketball Hub */
+@media (max-width:640px){
+  .top{flex-wrap:nowrap;align-items:center;padding:10px 12px 8px;gap:10px}
+  .top img.lg{height:36px;width:36px;flex:none}
+  .top>div{flex:1;min-width:0;display:flex;align-items:center;gap:8px}
+  .top h1{font-size:24px;white-space:nowrap}
+  .top .who{margin-left:auto;font-size:0;line-height:0;flex:none}
+  .top .who .upd{font-size:12px;line-height:1.4;margin:0;padding:5px 10px}
+}
