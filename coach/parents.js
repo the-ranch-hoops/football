@@ -74,7 +74,7 @@ RENDER.parents=function(){const k=H.k,t=T(),url=SITE_BASE+t.path+'/';const M=H.m
      <h3 class="pbg">Posted to ${esc(t.short)} ${esc(t.grade)}</h3>
      ${(H.posts[k]||[]).length?H.posts[k].map(p=>`<div class="mrow"><div><span class="small" style="font-weight:800;text-transform:uppercase;letter-spacing:.06em">${esc(p.kind)}${p.pinned?' · 📌':''}</span><div><b>${esc(p.title)}</b></div><div class="small">${esc((p.body||'').slice(0,120))}${(p.files||[]).length?' · 📎 '+p.files.length:''}</div></div><span class="nw"><button class="btn ghost sm" data-pin="${esc(p.id)}">${p.pinned?'Unpin':'Pin'}</button><button class="btn ghost sm" data-del="${esc(p.id)}">Delete</button></span></div>`).join(''):'<p class="small">Nothing posted yet.</p>'}
    </div>
-   <div class="panel"><h2>Team info <span class="r">parents’ Team tab</span></h2>
+   <div class="panel" data-fold="paInfo"><h2>Team info <span class="r">parents’ Team tab</span></h2>
      <textarea class="big" id="paInfo" placeholder="Snack schedule, what to bring, how to reach the coaches…">${esc(ti.info||'')}</textarea>
      <div class="btnrow"><button class="btn sm" id="paInfoS">Save</button><span class="small" id="paInfoM"></span></div>
      <h3 class="pbg">Arrival before games</h3>
@@ -91,7 +91,7 @@ RENDER.parents=function(){const k=H.k,t=T(),url=SITE_BASE+t.path+'/';const M=H.m
       <div class="f w4"><label for="paEvN">Note for parents (optional)</label><textarea id="paEvN" rows="2">${esc(e.note||'')}</textarea></div></div>
      <div class="btnrow"><button class="btn sm" id="paEvAdd">${EVEDIT?'Save changes':'Add event'}</button>${EVEDIT?'<button class="btn ghost sm" id="paEvCx">Cancel edit</button>':''}${!EVEDIT&&H.teams.length>1?'<label class="ck"><input type="checkbox" id="paEvAll"> All my teams</label>':''}<label class="ck"><input type="checkbox" id="paEvNews" ${EVEDIT?'':'checked'}> Also post to News (sends an alert)</label><span class="small" id="paEvM"></span></div>`})()}
    </div>
-   <div class="panel"><h2>Season guide <span class="r">top of parents’ News tab</span></h2>
+   <div class="panel" data-fold="paGuide"><h2>Season guide <span class="r">top of parents’ News tab</span></h2>
      <p class="small">Each line has a default. Rewrite any of them for ${esc(t.short)} ${esc(t.grade)}, or clear one to hide it. “Key dates” fills itself in from the schedule.</p>
      ${GUIDE_KEYS.map(([g,l])=>{const has=Object.prototype.hasOwnProperty.call(ti.guide||{},g);return `<div class="f" style="margin-top:8px"><label for="gd_${g}">${esc(l)}${has?' <span class="small">(edited · <button class="lk" data-gdr="${g}">use default</button>)</span>':''}</label><textarea id="gd_${g}" rows="2" placeholder="Hidden for this team.">${esc(has?ti.guide[g]:guideDefault(g))}</textarea></div>`}).join('')}
      <h3 class="pbg">Extra items</h3><p class="small">One per line: <code>Title: text</code></p>

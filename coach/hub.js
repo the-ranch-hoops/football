@@ -229,21 +229,27 @@ function renderAll(){if(!H.k)return;{const gp=document.getElementById("gdPop");i
   if(!ready(H.k)&&!H.denied&&!['chat','coaches','season'].includes(H.view)){$('main').innerHTML='<div class="panel">Loading…</div>';return}
   const f=RENDER[H.view]||{sched:renderSched,roster:renderRoster,chat:renderChat,coaches:renderCoaches}[H.view];
   if(f)f();else $('main').innerHTML='<div class="panel">Coming soon.</div>';
+  foldPanels();
   if(H.lastView===H.view+H.k)window.scrollTo(0,y);H.lastView=H.view+H.k;badges()}
+/* phones: setup sections a coach rarely changes start folded; tap the heading to open */
+H.fold=new Set(JSON.parse(localStorage.getItem('fbh.fold')||'[]'));
+function foldPanels(){document.querySelectorAll('#main .panel[data-fold]').forEach(p=>p.classList.toggle('fo',H.fold.has(p.dataset.fold)))}
+document.addEventListener('click',e=>{const h=e.target.closest('#main .panel[data-fold]>h2');if(!h||e.target.closest('button,a,input,select')||!matchMedia('(max-width:640px)').matches)return;
+  const p=h.parentElement,k=p.dataset.fold;H.fold.has(k)?H.fold.delete(k):H.fold.add(k);localStorage.setItem('fbh.fold',JSON.stringify([...H.fold]));p.classList.toggle('fo',H.fold.has(k))});
 
 /* ---------- Schedule ---------- */
 let GEDIT=null,PEDIT=null;
 function sampleSchedHtml(k){const S=sampleGames(k);if(S===null)return '<p class="small">Loading last season…</p>';
   if(!S.length)return '<p class="small">No games yet. Add them as the league posts the bracket.</p>';const t=TEAMS[k];
   return `<div class="sampleban"><b>Sample schedule.</b> No Spring games yet, so this is ${esc(sampleNote(k))}: the same opponents and fields, moved to Fridays from ${esc(fmtD(SAMPLE_START))} with a ${esc(t12(SAMPLE_TIME))} start. It goes away when you add your first game. Game day uses it too.</div>
-   <div class="scroll"><table class="tbl sample"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Last fall</th></tr></thead><tbody>${S.map(g=>`<tr>
+   <div class="scroll"><table class="tbl sample mcard"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Last fall</th></tr></thead><tbody>${S.map(g=>`<tr>
     <td>${fmtD(g.date)}</td><td>${t12(g.time)}</td><td><b>${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${esc(g.opp)}</b></td><td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
     <td>${g.fall?`<b class="${g.fall[0]==='W'?'win':''}">${esc(g.fall)}</b> <span class="small">${esc(fmtD(g.fallDate))}</span>`:'—'}</td></tr>`).join('')}</tbody></table></div>`}
 function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(new Date());const P=pracList(k).filter(p=>p.date>=today).slice(0,24);
   const gEd=GEDIT&&GEDIT!=='new'?G.find(g=>g.id===GEDIT):null;const g0=gEd||{date:nextFriday(),time:'',opp:'',field:'',ha:'HOME',loc:''};
   $('main').innerHTML=`<div class="g2w"><div>
    <div class="panel"><h2>${esc(t.short)} ${esc(t.grade)} games <span class="r">Fridays · ${esc(P2P_VENUE)}</span></h2>
-    ${G.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Score</th><th></th></tr></thead><tbody>${G.map(g=>`<tr class="${g.cancelled?'cx':''} ${g.date<today?'past':''}">
+    ${G.length?`<div class="scroll"><table class="tbl mcard"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Score</th><th></th></tr></thead><tbody>${G.map(g=>`<tr class="${g.cancelled?'cx':''} ${g.date<today?'past':''}">
       <td>${fmtD(g.date)}</td><td>${g.time?t12(g.time):'<span class="warn">TBD</span>'}</td><td><b>${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:TEAMS[H.k].grade})}${esc(g.opp||'TBD')}</b>${g.cancelled?' <span class="tagx">cancelled</span>':''}${g.note?`<div class="small">${esc(g.note)}</div>`:''}</td>
       <td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
       <td>${g.us!==''&&g.us!=null&&g.them!==''&&g.them!=null?`<b>${+g.us>+g.them?'W':+g.us<+g.them?'L':'T'}</b> ${esc(g.us)}-${esc(g.them)}`:`<button class="btn ghost sm" data-gs="${esc(g.id)}">Score</button>`}</td>
@@ -263,7 +269,7 @@ function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(n
       <div class="btnrow"><button class="btn sm" id="gSave">${gEd?'Save':'Add game'}</button><button class="btn ghost sm" id="gCx">Close</button>
       ${gEd?`<button class="btn ghost sm" id="gCan">${gEd.cancelled?'Un-cancel':'Cancel game'}</button><button class="btn ghost sm danger" id="gDel">Delete</button>`:''}<span class="small" id="gM"></span></div></div>`:''}
    </div>
-   <div class="panel"><h2>Practices <span class="r">repeat every week</span></h2>
+   <div class="panel" data-fold="scPrac"><h2>Practices <span class="r">repeat every week</span></h2>
     ${(S.slots||[]).length?S.slots.map(s=>`<div class="mrow"><div><b>${DOWN[s.dow]}s</b> ${t12(s.start)}–${t12(s.end)} · ${esc(s.loc||'')}<div class="small">${s.from?'from '+fmtD(s.from):'from now'} ${s.to?'through '+fmtD(s.to):'through the last game'}</div></div><button class="btn ghost sm" data-slx="${esc(s.id)}">Remove</button></div>`).join(''):'<p class="small">No weekly practice yet.</p>'}
     <div class="fields" style="margin-top:8px"><div class="f"><label for="sDw">Day</label><select id="sDw">${DOWN.map((d,i)=>`<option value="${i}" ${i===2?'selected':''}>${d}</option>`).join('')}</select></div>
      <div class="f"><label for="sS">Starts</label><input type="time" id="sS" value="17:30"></div><div class="f"><label for="sE">Ends</label><input type="time" id="sE" value="18:30"></div>
@@ -277,7 +283,7 @@ function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(n
         <div class="btnrow"><button class="btn sm" data-ps="${esc(p.id)}">Save</button><button class="btn ghost sm" data-px="${esc(p.id)}">Remove this practice</button><button class="btn ghost sm" id="pCx">Close</button></div></div>`:''}`).join(''):'<p class="small">Nothing on the calendar.</p>'}
     <div class="btnrow"><button class="btn ghost sm" id="pOne">+ One-off practice</button></div>
    </div></div>
-   <div><div class="panel"><h2>How it reaches parents</h2><p class="small">Every change here goes to the ${esc(t.short)} ${esc(t.grade)} team app within a few seconds. Move, cancel or add something and the Hub offers to message the team.</p>
+   <div><div class="panel" data-fold="scReach"><h2>How it reaches parents</h2><p class="small">Every change here goes to the ${esc(t.short)} ${esc(t.grade)} team app within a few seconds. Move, cancel or add something and the Hub offers to message the team.</p>
     <div class="btnrow"><a class="btn sm" href="../${t.path}/" target="_blank" rel="noopener"><img class="ic" src="../app/ic/parentview.png" alt=""> View as parent</a></div>
     <h3 class="pbg">Team-wide</h3><p class="small">Weeks off, arrive-by time, team events and the season guide are on the <b>Parents</b> tab.</p></div></div></div>`;
   const k2=k,S2=()=>JSON.parse(JSON.stringify(H.sched[k2]||{}));
@@ -323,17 +329,17 @@ function renderRoster(){const k=H.k,t=T(),R=roster(k);
 
 /* ---------- Coaches (staff lists + alerts on this device) ---------- */
 function renderCoaches(){const ps=FB.pushState();
-  $('main').innerHTML=`<div class="g2w"><div class="panel"><h2>Who coaches what</h2>
+  $('main').innerHTML=`<div class="g2w"><div class="panel" data-fold="coWho"><h2>Who coaches what</h2>
     <p class="small">Niko and Adam reach every football team. Everyone else reaches only the teams listed with their email, so a coach never sees another team’s families, sit grids or game plans.</p>
     ${H.teams.map(k=>{const t=TEAMS[k],s=H.staff[k]||{},em=s.emails||[];return `<div class="staff"><div class="st"><img src="../${t.path}/logo.png" alt=""><b>${esc(t.short)} ${esc(t.grade)}</b><span class="small">${esc(t.coach)}</span></div>
       ${em.length?em.map(e=>`<div class="mrow"><div><b>${esc((s.names||{})[e]||e)}</b> <span class="small">${esc(e)}</span></div>${H.admin?`<button class="btn ghost sm" data-sx="${k}|${esc(e)}">Remove</button>`:''}</div>`).join(''):'<p class="small">Only Niko and Adam so far.</p>'}
       ${H.admin?`<div class="fields"><div class="f w2"><label for="se_${k}">Coach’s sign-in email</label><input id="se_${k}" type="email" placeholder="name@example.com"></div><div class="f w2"><label for="sn_${k}">Name</label><input id="sn_${k}" placeholder="First Last"></div></div><div class="btnrow"><button class="btn sm" data-sa="${k}">Add coach to ${esc(t.short)} ${esc(t.grade)}</button></div>`:''}</div>`}).join('')}
     ${H.admin?'<p class="small">After you add someone, they open this Hub, sign in with that exact email (Google, or “First time with email? Set up my password”), and see only their teams.</p>':''}</div>
-   <div class="panel"><h2>Alerts on this device</h2><p class="small">Get a phone alert when a family asks to join or messages the coaches, for every team you coach.</p>
+   <div class="panel" data-fold="coAlerts"><h2>Alerts on this device</h2><p class="small">Get a phone alert when a family asks to join or messages the coaches, for every team you coach.</p>
     ${ps==='unsupported'?'<p class="small">This browser can’t show alerts. On iPhone, add the Hub to your Home Screen first.</p>':ps==='denied'?'<p class="small">Alerts are blocked for this site in your phone’s settings.</p>':`<button class="btn sm" id="cPush">🔔 ${LS.get('push',0)?'Alerts are on. Refresh them':'Turn on alerts'}</button>`}<span class="small" id="cPM"></span>
     <h3 class="pbg">Signed in</h3><p class="small">${esc(myName())} · ${esc(H.email)}</p><button class="btn ghost sm" id="cOut">Sign out</button>
     <p class="small" style="margin-top:14px">Basketball lives in its own Hub: <a href="../../coach/">MVYB Coaches’ Hub</a>.</p></div>
-   <div class="panel"><h2>League resources <span class="r">pylon2pylon.com</span></h2><ul class="small" style="line-height:1.9;padding-left:18px;margin:0">${P2P_DOCS.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></div></div>`;
+   <div class="panel" data-fold="coLeague"><h2>League resources <span class="r">pylon2pylon.com</span></h2><ul class="small" style="line-height:1.9;padding-left:18px;margin:0">${P2P_DOCS.map(([t,u])=>`<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></div></div>`;
   document.querySelectorAll('[data-sa]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sa,e=$('se_'+k).value.trim().toLowerCase(),n=$('sn_'+k).value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))return alert('Type their email.');
     const s=H.staff[k]||{};const emails=[...new Set((s.emails||[]).concat(e))];const names=Object.assign({},s.names||{},n?{[e]:n}:{});
     try{await FB.fs.doc('fbstaff/'+k).set({emails,names,at:Date.now(),by:H.me});toast('Added')}catch(x){alert('Didn’t save ('+(x.code||x.message)+'). The football rules may not be published yet.')}});

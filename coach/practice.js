@@ -89,13 +89,13 @@ RENDER.practice=function(){const k=H.k,t=T();prSub(k);if(typeof pbSub==='functio
     ${L.length?`<div class="plist">${L.slice(0,14).map(p=>`<button class="gp ${p.id===PR.sel?'on':''} ${p.cancelled?'cx':''}" data-pr="${esc(p.id)}"><b>${esc(fmtD(p.date))} · ${t12(p.start)}</b><span>${p.cancelled?'Cancelled':(plans[p.id]&&(plans[p.id].blocks||[]).length?'Plan ✓':'No plan yet')}${p.loc?' · '+esc(p.loc):''}</span></button>`).join('')}</div>`
       :'<p class="small">No practices on the schedule yet, so below is a <b>sample plan</b> to look over and change before the first one. Add a weekly practice or a one-off on the <b>Schedule</b> tab and each practice gets its own plan (starting from this one).</p>'}</div>
    ${it?prPlanHtml(k,it,plans[it.id]):''}</div>
-   <div><div class="panel"><h2>Work-on notes <span class="r">shape the next plan</span></h2>
+   <div><div class="panel" data-fold="prNotes"><h2>Work-on notes <span class="r">shape the next plan</span></h2>
     <div class="f"><label for="nTx">What should we work on?</label><textarea id="nTx" rows="2" placeholder="e.g. Dropped too many easy catches; rushers jumped early"></textarea></div>
     <div class="chips" style="margin-top:6px">${PTAGS.map(x=>`<button class="chip" data-nt="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <div class="btnrow"><button class="btn sm" id="nAdd">Save note</button><span class="small">Tags are optional; words like “catch” or “rush” are picked up.</span></div>
     ${tags.length?`<p class="small" style="margin-top:8px"><b>Open:</b> ${tags.map(esc).join(' · ')}</p>`:''}
     ${notes.length?'<div class="notel">'+notes.slice(0,30).map(n=>`<div class="note ${n.done?'done':''}"><div><div>${esc(n.text)}</div><div class="small">${esc(n.who||'Coach')} · ${new Date(n.at).toLocaleDateString(undefined,{month:'numeric',day:'numeric'})}${noteTagsOf(n).length?' · '+noteTagsOf(n).map(esc).join(', '):''}</div></div><div class="btnrow" style="margin:0"><button class="btn ghost sm" data-nd="${esc(n.id)}">${n.done?'Reopen':'Done'}</button><button class="btn ghost sm" data-nx="${esc(n.id)}">✕</button></div></div>`).join('')+'</div>':'<p class="small">No notes yet. Jot what you see at games and practices; the planner leans on them.</p>'}</div>
-    <div class="panel" id="drLib"></div></div></div>`;
+    <div class="panel" id="drLib" data-fold="prLib"></div></div></div>`;
   drLibDraw(k);
   const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
   on('[data-pr]',b=>{PR.sel=b.dataset.pr;PR.msg='';renderAll()});
