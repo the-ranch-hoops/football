@@ -213,9 +213,15 @@ function badges(){const p=H.teams.reduce((a,k)=>a+pendingN(k),0),c=hcUnread();se
   document.querySelectorAll('[data-v="chat"] .pb').forEach(b=>{b.textContent=c||'';b.hidden=!c})}
 
 /* ---------- frame ---------- */
+/* phones: the tabs and team buttons ride in one bar that sticks to the top; the title scrolls away */
+function placeNav(){const nav=$('nav'),tt=$('teamTabs'),top=document.querySelector('header.top');if(!nav||!tt||!top)return;
+  let bar=$('mbar');
+  if(matchMedia('(max-width:640px)').matches){if(!bar){bar=document.createElement('div');bar.id='mbar';top.after(bar)}bar.append(nav,tt)}
+  else if(bar){top.append(nav);bar.after(tt);bar.remove()}}
 function frame(){document.body.insertAdjacentHTML('afterbegin',`<header class="top"><img class="lg" src="icon-192.png" alt=""><div><h1 class="d">Coaches’ Hub</h1><div class="who">P2P flag football · ${esc(P2P_SEASON)} · ${esc(myName())} <button class="upd" id="upd" title="Check for a newer version of the Hub">↻ Checking…</button></div></div>
    <nav class="nav" id="nav">${VIEWS.map(([v,n])=>`<button data-v="${v}">${n}<span class="pb" hidden></span></button>`).join('')}</nav></header>
    <div class="teams" id="teamTabs"></div>`);
+  placeNav();matchMedia('(max-width:640px)').addEventListener('change',placeNav);
   $('nav').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{H.view=b.dataset.v;LS.set('view',H.view);renderAll();window.scrollTo(0,0)})}
 function teamTabs(){$('teamTabs').innerHTML=H.teams.map(k=>{const t=TEAMS[k];return `<button class="tab ${k===H.k?'on':''}" data-k="${k}" style="--tc1:${t.c1};--tc2:${t.c2}"><img src="../${t.path}/logo.png" alt=""><span>${esc(t.short)} <small>${esc(t.grade)}</small></span>${pendingN(k)?`<i class="pb">${pendingN(k)}</i>`:''}</button>`}).join('')+
   `<span class="pubm small" id="pubMsg">${H.pubAt?'Team app updated ✔':''}</span>`;
@@ -230,6 +236,7 @@ function renderAll(){if(!H.k)return;{const gp=document.getElementById("gdPop");i
   const f=RENDER[H.view]||{sched:renderSched,roster:renderRoster,chat:renderChat,coaches:renderCoaches}[H.view];
   if(f)f();else $('main').innerHTML='<div class="panel">Coming soon.</div>';
   foldPanels();
+  for(const [c,sel] of [['#mbar .nav','button.on'],['#mbar .teams','.tab.on']]){const box=document.querySelector(c),el=box&&box.querySelector(sel);if(el){const l=el.offsetLeft-box.offsetLeft,r=l+el.offsetWidth;if(l<box.scrollLeft+12)box.scrollLeft=l-12;else if(r>box.scrollLeft+box.clientWidth-12)box.scrollLeft=r-box.clientWidth+12}}
   if(H.lastView===H.view+H.k)window.scrollTo(0,y);H.lastView=H.view+H.k;badges()}
 /* phones: setup sections a coach rarely changes start folded; tap the heading to open */
 H.fold=new Set(JSON.parse(localStorage.getItem('fbh.fold')||'[]'));
