@@ -43,9 +43,10 @@ RENDER.season=function(){svStart();const D=SV.docs;
   const L=S.filter(d=>(SV.site==='all'||d.site===SV.site)&&d.div===SV.div);
   const synced=Math.max(...S.map(d=>d.syncedAt||0));
   $('main').innerHTML=`<div class="panel"><h2>Season · P2P league <span class="r">${synced?'synced '+new Date(synced).toLocaleString():''}</span></h2>
-     <div class="chips">${seasons.map(s=>`<button class="chip ${s===SV.season?'on':''}" data-svs="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+     <button class="mfold ${SV.fopen?'open':''}" id="svFT"><span>Showing</span><b>${esc([SV.season,SV.site==='all'?'Both cities':SV.site,SV.div].filter(Boolean).join(' · '))}</b></button>
+     <div class="mfoldb ${SV.fopen?'open':''}"><div class="chips">${seasons.map(s=>`<button class="chip ${s===SV.season?'on':''}" data-svs="${esc(s)}">${esc(s)}</button>`).join('')}</div>
      <div class="chips" style="margin-top:6px"><button class="chip ${SV.site==='all'?'on':''}" data-svl="all">Both cities</button>${sites.map(s=>`<button class="chip ${SV.site===s?'on':''}" data-svl="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-     <div class="chips" style="margin-top:6px">${divs.map(d=>`<button class="chip ${SV.div===d?'on':''}" data-svd="${esc(d)}">${esc(d)}</button>`).join('')}</div>
+     <div class="chips" style="margin-top:6px">${divs.map(d=>`<button class="chip ${SV.div===d?'on':''}" data-svd="${esc(d)}">${esc(d)}</button>`).join('')}</div></div>
      ${SV.season!==P2P_SEASON?`<p class="small">Baseline from ${esc(SV.season)} until the ${esc(P2P_SEASON)} rosters go live.</p>`:''}</div>
    ${SV.site==='all'&&L.length>1?svCombined(L):''}
    ${(SV.site==='all'&&L.length>1?[]:L).map(d=>`<div class="g2 sv"><div class="panel"><h2>${esc(d.site)} · ${esc(d.div)} standings${d.url?` <a class="r small" href="${esc(d.url)}" target="_blank" rel="noopener">P2P site ↗</a>`:''}</h2>
@@ -55,6 +56,7 @@ RENDER.season=function(){svStart();const D=SV.docs;
       ${(d.games||[]).length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Top (home)</th><th></th><th>Bottom (away)</th><th></th><th>Field</th></tr></thead><tbody>${d.games.map(x=>`<tr><td>${x.date?fmtD(x.date):''}${x.time?' '+t12(x.time):''}</td><td>${svLogo(x.home)}${esc(x.home)}</td><td>${x.hs??''}</td><td>${svLogo(x.away)}${esc(x.away)}</td><td>${x.as??''}</td><td>${esc(x.field||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="small">No games posted.</p>'}</div></div>`).join('')||'<div class="panel">Nothing for this division.</div>'}${svPlayersPanel()}`;
   const on=(s,f)=>document.querySelectorAll(s).forEach(b=>b.onclick=()=>f(b));
   svPlayersWire();
+  {const f=document.getElementById('svFT');if(f)f.onclick=()=>{SV.fopen=!SV.fopen;renderAll()}}
   on('[data-svs]',b=>{SV.season=b.dataset.svs;LS.set('sv.season',SV.season);renderAll()});
   on('[data-svl]',b=>{SV.site=b.dataset.svl;LS.set('sv.site',SV.site);renderAll()});
   on('[data-svd]',b=>{SV.div=b.dataset.svd;LS.set('sv.div',SV.div);SV.open=null;renderAll()});
