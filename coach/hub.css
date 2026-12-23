@@ -169,14 +169,14 @@ textarea.big{min-height:110px}
 .pbck{display:flex;gap:8px;align-items:center;margin:8px 0;font-weight:600}.pbck input{width:18px;height:18px}
 /* Drill library: compact filters, one line per drill, own scroll box */
 .drf{display:grid;grid-template-columns:1fr 1fr;gap:6px}.drf input{grid-column:1/-1}
-.drf select,.drf input{width:100%;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.drf select,.drf input{width:100%;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .drh{margin:6px 0}
 .drlist{max-height:440px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;overscroll-behavior:contain}
 .drlist .drl{border-top:1px solid var(--line);padding:0}.drlist .drl:first-child{border-top:0}
 .drl summary{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;list-style:none}.drl summary::-webkit-details-marker{display:none}
 .drl summary b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.drl summary .small{white-space:nowrap}
 .drl summary::after{content:'▸';color:#888;font-size:12px}.drl[open] summary::after{content:'▾'}
-.drl[open]{background:#fafaf7}.drl>div{padding:0 10px 6px}
+.drl[open]{background:var(--soft)}.drl>div{padding:0 10px 6px}
 .drv{flex:none;display:inline-grid;place-items:center;width:26px;height:22px;border-radius:6px;background:#c4302b;color:#fff!important;text-decoration:none;font-size:11px}
 .notel{max-height:300px;overflow-y:auto;overscroll-behavior:contain}
 /* Practice plan blocks: compact */
@@ -194,7 +194,7 @@ textarea.big{min-height:110px}
 @media(max-width:700px){.fmcon{flex-direction:column;align-items:stretch}}
 /* Team logos (sportslogos.net) */
 .tlogo{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px;flex:none}.tlogo.lg{width:44px;height:44px;margin-right:10px}
-.fmsc td{background:#f6f1e7}.fmsct{background:#5b4a2e;color:#fff}
+.fmsc td{background:var(--soft)}.fmsct{background:#5b4a2e;color:#fff}
 .fmast{background:#1f4e8c;color:#fff}
 .tagx.fmw{color:#1f7a3a}.tagx.fml{color:var(--bad)}.tagx.fmtie{color:#6b6b6b}
 /* Version check under the title */
@@ -257,14 +257,14 @@ textarea.big{width:100%;min-height:88px}
 .gdpop .gpw input{flex:3;min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:13px;text-transform:uppercase}
 
 /* write-in drills and default plan */
-.cdf{border:1px dashed var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#fafaf7;display:grid;gap:6px}
+.cdf{border:1px dashed var(--line);border-radius:10px;padding:8px;margin:6px 0;background:var(--soft);display:grid;gap:6px}
 .cdf .f{margin:0}.cdf textarea,.cdf input:not([type=number]){width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;box-sizing:border-box}
-.cdr{display:flex;gap:8px;align-items:center}.cdr select{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.defbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:#f4f1e6}.defbar .btnrow{margin:0}
+.cdr{display:flex;gap:8px;align-items:center}.cdr select{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.defbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;padding:6px 8px;border-radius:8px;background:var(--soft)}.defbar .btnrow{margin:0}
 
 /* in-app printout */
 #prOv{position:fixed;inset:0;z-index:9999;background:#5c5c5c;display:flex;flex-direction:column}
-#prOv .prbar{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line)}
+#prOv .prbar{display:flex;align-items:center;gap:8px;padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));background:var(--card);border-bottom:1px solid var(--line)}
 #prOv .prbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;text-align:center}
 #prOv .prwrap{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px}
 #prOv .prsz{position:relative;overflow:hidden;margin:0 auto}
