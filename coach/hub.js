@@ -360,15 +360,15 @@ function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(n
 /* ---------- Roster ---------- */
 function renderRoster(){const k=H.k,t=T(),R=roster(k);
   $('main').innerHTML=`<div class="g2w"><div class="panel"><h2>${esc(t.short)} ${esc(t.grade)} roster <span class="r">${R.length} player${R.length===1?'':'s'}</span></h2>
-    ${R.length?`<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Player</th><th>Coach note (coaches only)</th><th></th></tr></thead><tbody>${R.map(p=>`<tr><td><input class="num" data-rn="${esc(p.id)}" value="${esc(p.num||'')}" inputmode="numeric" aria-label="Jersey number"></td>
-      <td><input data-rnm="${esc(p.id)}" value="${esc(p.n)}" aria-label="Name"></td><td><input data-rno="${esc(p.id)}" value="${esc(p.note||'')}" placeholder="Fast, good hands, learning to pull flags…" aria-label="Note"></td><td><button class="btn ghost sm" data-rx="${esc(p.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>
+    ${R.length?`<div class="scroll"><table class="tbl rost"><thead><tr><th>#</th><th>Player</th><th></th></tr></thead><tbody>${R.map(p=>`<tr><td><input class="num" data-rn="${esc(p.id)}" value="${esc(p.num||'')}" inputmode="numeric" aria-label="Jersey number"></td>
+      <td><input data-rnm="${esc(p.id)}" value="${esc(p.n)}" aria-label="Name"></td><td><button class="btn ghost sm" data-rx="${esc(p.id)}">Remove</button></td></tr>`).join('')}</tbody></table></div>
       <div class="btnrow"><button class="btn sm" id="rSave">Save changes</button></div>`:'<p class="small">No players yet.</p>'}
     <h3 class="pbg">Add players</h3><p class="small">One per line. Put the jersey number first if you have it: <code>7 First Last</code></p>
     <textarea id="rAdd" rows="5" placeholder="7 First Last&#10;12 First Last"></textarea><div class="btnrow"><button class="btn sm" id="rGo">Add to roster</button></div></div>
-   <div class="panel"><h2>Where the roster shows</h2><p class="small">Names and numbers go to the team app’s Team tab. Coach notes never leave the Hub. Game day uses this list for the sit grid, positions and the league lineup card.</p>
+   <div class="panel"><h2>Where the roster shows</h2><p class="small">Names and numbers go to the team app’s Team tab. Game day uses this list for the sit grid, positions and the league lineup card.</p>
     ${R.length>12?'<p class="warn small">More than 12 players: with 6 a side, not everyone can play the 1st quarter.</p>':''}</div></div>`;
   const k2=k;
-  if($('rSave'))$('rSave').onclick=async()=>{const L=roster(k2).map(p=>Object.assign({},p,{num:document.querySelector(`[data-rn="${p.id}"]`).value.trim(),n:document.querySelector(`[data-rnm="${p.id}"]`).value.trim()||p.n,note:document.querySelector(`[data-rno="${p.id}"]`).value.trim()}));
+  if($('rSave'))$('rSave').onclick=async()=>{const L=roster(k2).map(p=>Object.assign({},p,{num:document.querySelector(`[data-rn="${p.id}"]`).value.trim(),n:document.querySelector(`[data-rnm="${p.id}"]`).value.trim()||p.n}));L.forEach(p=>delete p.note);
     await saveHub(k2,'roster',Object.assign({},H.roster[k2],{players:L}));toast('Roster saved')};
   document.querySelectorAll('[data-rx]').forEach(b=>b.onclick=async()=>{if(!sure(b))return;await saveHub(k2,'roster',Object.assign({},H.roster[k2],{players:roster(k2).filter(p=>p.id!==b.dataset.rx)}))});
   $('rGo').onclick=async()=>{const add=$('rAdd').value.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const m=x.match(/^#?(\d{1,2})[\s.,-]+(.+)$/);return {id:'p'+rid(),num:m?m[1]:'',n:(m?m[2]:x).trim()}});
