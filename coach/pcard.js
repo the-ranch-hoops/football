@@ -29,7 +29,7 @@ function pcMap(t,g,o,lab){const n=parseInt(String(g.field||'').replace(/\D/g,'')
   const GB=bdGroup(F?F.g:2);const cx=(GB[0]+GB[2])/2,cy=(GB[1]+GB[3])/2+40;
   const wx=Math.round(Math.max(0,Math.min(BD_MAP.w-BD_MAP.vw,cx-BD_MAP.vw/2))),wy=Math.round(Math.max(0,Math.min(BD_MAP.h-BD_MAP.vh,cy-BD_MAP.vh/2)));
   const at=(r)=>`left:${r[0]-wx}px;top:${r[1]-wy}px;width:${r[2]-r[0]}px;height:${r[3]-r[1]}px`;
-  const pill=(side,txt,cls)=>{const [x0,y0,x1,y1]=F.r;const h=y1-y0-12;const left=side==='W'?x0+4:x1-36;
+  const pill=(side,txt,cls)=>{const [x0,y0,x1,y1]=F.r;const h=y1-y0-12;const M=BD_MAP.f[F.mid];const gapC=M?(side==='W'?(M.r[2]+x0)/2:(x1+M.r[0])/2):0;const mid=side!==F.home&&M;const left=mid?Math.round(gapC-16):side==='W'?x0-38:x1+6;
     const fs=Math.max(13,Math.min(19,Math.floor((h-24)/(txt.length*0.95))));
     return `<div class="pc-pill ${cls}" style="left:${left-wx}px;top:${y0+6-wy}px;height:${h}px"><span style="font-size:${fs}px;width:${h}px;margin-left:${-h/2}px">${esc(txt)}</span></div>`};
   const lx=F?(F.r[0]+F.r[2])/2:cx,ly=GB[3];
