@@ -213,7 +213,7 @@ function badges(){const p=H.teams.reduce((a,k)=>a+pendingN(k),0),c=hcUnread();se
   document.querySelectorAll('[data-v="chat"] .pb').forEach(b=>{b.textContent=c||'';b.hidden=!c});bnBadges()}
 
 /* ---------- phones: bottom tab bar (4 picked tabs + More) ---------- */
-const BN_IC={game:'<ellipse cx="12" cy="12" rx="9.5" ry="6" transform="rotate(-35 12 12)"/><path d="M9.2 14.8l5.6-5.6M10.4 11.6l2 2M11.6 10.4l2 2"/>',
+const BN_IC={game:'<path d="M12 2.2C19.6 6.6 19.6 17.4 12 21.8C4.4 17.4 4.4 6.6 12 2.2z"/><path d="M7.6 7.2Q12 5.6 16.4 7.2M7.6 16.8Q12 18.4 16.4 16.8"/><g stroke-width="1.5"><path d="M12 9.6v4.8M10.5 10.4h3M10.5 12h3M10.5 13.6h3"/></g>',
  practice:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
  playbook:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 10l2 2m0-2l-2 2M13 15.5a2 2 0 1 0 0-.01M12.5 11.5l2.5-2.5h-2"/>',
  parents:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.4 5.5 5.8"/>',
