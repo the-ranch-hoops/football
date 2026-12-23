@@ -4,32 +4,41 @@
    the coach's message over the next game, the bring list and the walk-around rule.
    Sidelines: the home team is always on the field's outside sideline (the one not shared with another field);
    the away team takes the shared one in the middle.
-   The map (app/ic/birdsall.jpg) is 968×912; field boxes below are in those pixels. Fields off the map get no highlight. */
-const BD_MAP={w:968,h:912,f:{
-  10:{r:[0,0,135,370],home:'W'},
-  8:{r:[209,100,381,428],home:'W',mid:5},
-  5:{r:[424,100,595,428],home:'E',mid:8},
-  7:{r:[209,428,381,760],home:'W',mid:6},
-  6:{r:[424,428,595,760],home:'E',mid:7},
-  4:{r:[742,494,914,828],home:'W'}}};
+   The map (app/ic/birdsall-park.jpg, 1632×1320) is the whole park, stitched from last season's cards; the card shows a
+   968×912 window of it centered on the game's group of four fields. Field boxes below are in map pixels. */
+const BD_MAP={w:1632,h:1320,vw:968,vh:912,f:{
+  12:{r:[244,47,372,309],home:'W',mid:9,g:1}, 9:{r:[413,47,540,309],home:'E',mid:12,g:1},
+  11:{r:[244,309,372,567],home:'W',mid:10,g:1},10:{r:[413,309,540,567],home:'E',mid:11,g:1},
+  8:{r:[607,355,738,612],home:'W',mid:5,g:2}, 5:{r:[778,355,907,612],home:'E',mid:8,g:2},
+  7:{r:[607,612,738,876],home:'W',mid:6,g:2}, 6:{r:[778,612,907,876],home:'E',mid:7,g:2},
+  4:{r:[1022,669,1161,927],home:'W',mid:1,g:3},1:{r:[1210,669,1337,927],home:'E',mid:4,g:3},
+  3:{r:[1022,927,1161,1186],home:'W',mid:2,g:3},2:{r:[1210,927,1337,1186],home:'E',mid:3,g:3}},
+  tent:[1185,562]};
+function bdGroup(gi){const R=Object.values(BD_MAP.f).filter(F=>F.g===gi).map(F=>F.r);const p=24;
+  return [Math.min(...R.map(r=>r[0]))-p,Math.min(...R.map(r=>r[1]))-p,Math.max(...R.map(r=>r[2]))+p,Math.max(...R.map(r=>r[3]))+p]}
 const PC_SIDEW={Buffaloes:'BUFFS',Longhorns:'LONGHORNS',Bears:'BEARS'};
 const pcUs=t=>PC_SIDEW[t.short]||shTeamWord(t);
 const PC_YELL={Buffaloes:'SKOOOO BUFFS!!!',Longhorns:'HOOK ’EM HORNS!!!',Bears:'BEAR DOWN!!!'};
 const pcOrd=gr=>String(gr||'').split('/').map(x=>x==='K'?'K':x+(x==='1'?'ST':x==='2'?'ND':x==='3'?'RD':'TH')).join(' / ');
 const pcBirdsall=g=>!g.loc||/birdsall/i.test(g.loc);
-function pcSide(n,ha){const F=BD_MAP.f[n];if(!F)return null;const us=ha==='AWAY'?(F.home==='E'?'W':'E'):F.home;const dir=x=>x==='E'?'EAST':'WEST';
-  const txt=x=>x===F.home?`THE OUTSIDE (${dir(x)}) SIDELINE OF FIELD ${n}`:F.mid?`THE MIDDLE SIDELINE, BETWEEN FIELDS ${n} AND ${F.mid}`:`THE ${dir(x)} SIDELINE OF FIELD ${n}`;
+// Home team: the outside sideline (not shared with another field). Away team: the middle one, shared with the field beside it.
+function pcSide(n,ha){const F=BD_MAP.f[n];if(!F)return null;const us=ha==='AWAY'?(F.home==='E'?'W':'E'):F.home;
+  const txt=x=>x===F.home?`THE OUTSIDE SIDELINE — FAR SIDE FROM FIELD ${F.mid}`:`THE MIDDLE SIDELINE — SHARED WITH FIELD ${F.mid}`;
   return {us,them:us==='E'?'W':'E',usTxt:txt(us)}}
 function pcMap(t,g,o,lab){const n=parseInt(String(g.field||'').replace(/\D/g,''),10);const F=BD_MAP.f[n];const sd=pcSide(n,g.ha);
-  const pill=(side,txt,cls)=>{const [x0,y0,x1,y1]=F.r;const h=y1-y0;const left=side==='W'?x0-46:x1+4;if(left<0||left+42>BD_MAP.w)return '';
-    const fs=Math.max(15,Math.min(24,Math.floor((h-24)/(txt.length*0.92))));
-    return `<div class="pc-pill ${cls}" style="left:${left}px;top:${y0}px;height:${h}px"><span style="font-size:${fs}px;width:${h}px;margin-left:${-h/2}px">${esc(txt)}</span></div>`};
-  const num=(m,R,on)=>`<div class="pc-fn ${on?'on':''}" style="left:${R[0]}px;top:${R[1]}px;width:${R[2]-R[0]}px;height:${R[3]-R[1]}px"><b>${m}</b></div>`;
-  return `<div class="pc-map"><img src="${shAbs('app/ic/birdsall.jpg')}" alt="">
-    ${F?`<div class="pc-hl" style="left:${F.r[0]}px;top:${F.r[1]}px;width:${F.r[2]-F.r[0]}px;height:${F.r[3]-F.r[1]}px"></div>`:''}
-    ${num(5,BD_MAP.f[5].r,n===5)}
+  const GB=bdGroup(F?F.g:2);const cx=(GB[0]+GB[2])/2,cy=(GB[1]+GB[3])/2+40;
+  const wx=Math.round(Math.max(0,Math.min(BD_MAP.w-BD_MAP.vw,cx-BD_MAP.vw/2))),wy=Math.round(Math.max(0,Math.min(BD_MAP.h-BD_MAP.vh,cy-BD_MAP.vh/2)));
+  const at=(r)=>`left:${r[0]-wx}px;top:${r[1]-wy}px;width:${r[2]-r[0]}px;height:${r[3]-r[1]}px`;
+  const pill=(side,txt,cls)=>{const [x0,y0,x1,y1]=F.r;const h=y1-y0-12;const left=side==='W'?x0+4:x1-36;
+    const fs=Math.max(13,Math.min(19,Math.floor((h-24)/(txt.length*0.95))));
+    return `<div class="pc-pill ${cls}" style="left:${left-wx}px;top:${y0+6-wy}px;height:${h}px"><span style="font-size:${fs}px;width:${h}px;margin-left:${-h/2}px">${esc(txt)}</span></div>`};
+  const lx=F?(F.r[0]+F.r[2])/2:cx,ly=GB[3];
+  return `<div class="pc-map"><img src="${shAbs('app/ic/birdsall-park.jpg')}" alt="" style="left:${-wx}px;top:${-wy}px">
+    ${F?[[0,0,BD_MAP.w,GB[1]],[0,GB[3],BD_MAP.w,BD_MAP.h],[0,GB[1],GB[0],GB[3]],[GB[2],GB[1],BD_MAP.w,GB[3]]].map(r=>`<div class="pc-dim" style="${at(r)}"></div>`).join(''):''}
+    ${F?`<div class="pc-grp" style="${at(GB)}"></div><div class="pc-hl" style="${at(F.r)}"></div>`:''}
     ${F&&sd?pill(sd.us,pcUs(t)+' SIDELINE','us')+pill(sd.them,o.nick+' SIDELINE','them'):''}
-    <div class="pc-ml"><span>${esc(lab)}</span></div></div>`}
+    <div class="pc-tent" style="left:${BD_MAP.tent[0]-wx}px;top:${BD_MAP.tent[1]-wy}px"><b>P2P TENT</b><i></i></div>
+    <div class="pc-ml" style="left:${Math.round(lx-wx)}px;top:${Math.round(ly-wy)}px"><span>${esc(lab)}</span></div></div>`}
 function parentCardHtml(k,g,note){const t=TEAMS[k],o=shOpp(k,g.opp||'TBD');const arr=+((H.tinfo[k]||{}).arrive||0);
   const d=pd(g.date),today=new Date();today.setHours(0,0,0,0);const dd=Math.round((d-today)/864e5);
   const when=dd===0?'TONIGHT':dd===1?'TOMORROW':'GAME DAY';
@@ -64,12 +73,12 @@ PCCSS=`.pc{width:1080px;box-sizing:border-box;background:#fff;color:#111;font-fa
 .pc-tm{text-align:right;display:flex;flex-direction:column}.pc-tm b{font-size:58px;font-weight:900;letter-spacing:.06em;line-height:1}.pc-tm span{color:var(--c1);font-size:25px;margin-top:10px}
 .pc-tags{display:flex;align-items:center;gap:14px;padding:0 56px 18px}.pc-tags .ha,.pc-tags .fl{font-size:31px;font-weight:900;padding:8px 20px;border-radius:9px}.pc-tags .ha{background:var(--c1);color:var(--c2)}.pc-tags .fl{background:#111;color:#fff}
 .pc-sl{margin-left:auto;text-align:right;display:flex;flex-direction:column}.pc-sl b{font-size:25px}.pc-sl span{color:var(--c1);font-size:19px;margin-top:6px}
-.pc-map{position:relative;width:968px;height:912px;margin:0 56px;border-radius:14px;overflow:hidden;border:3px solid #e8e8e8}.pc-map img{position:absolute;left:0;top:0;width:968px;height:912px}
-.pc-hl{position:absolute;background:var(--c1);opacity:.78;border:5px solid #fff}
+.pc-map{position:relative;width:968px;height:912px;margin:0 56px;border-radius:14px;overflow:hidden;border:3px solid #e8e8e8}.pc-map img{position:absolute;width:1632px;height:1320px;max-width:none}
+.pc-hl{position:absolute;background:var(--c1);opacity:.55;border:5px solid #fff;border-radius:4px}\n.pc-grp{position:absolute;border:6px solid var(--c1);border-radius:12px;}\n.pc-dim{position:absolute;background:rgba(8,10,8,.46)}\n.pc-tent{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px}.pc-tent b{background:#c8102e;color:#fff;font-size:30px;font-weight:900;letter-spacing:.06em;padding:6px 18px;border-radius:9px;white-space:nowrap}.pc-tent i{width:22px;height:22px;border-radius:50%;background:#c8102e;border:5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .pc-fn{position:absolute;display:flex;align-items:center;justify-content:center}.pc-fn b{font:900 92px/1 'Saira Extra Condensed',Impact,sans-serif;color:#e9ece8;letter-spacing:0}.pc-fn.on b{color:rgba(255,255,255,.62)}
-.pc-pill{position:absolute;width:42px;border-radius:9px}.pc-pill span{position:absolute;left:50%;top:50%;height:36px;margin-top:-18px;display:flex;align-items:center;justify-content:center;transform:rotate(90deg);white-space:nowrap;font-weight:900;letter-spacing:.16em}
+.pc-pill{position:absolute;width:32px;border-radius:8px}.pc-pill span{position:absolute;left:50%;top:50%;height:28px;margin-top:-14px;display:flex;align-items:center;justify-content:center;transform:rotate(90deg);white-space:nowrap;font-weight:900;letter-spacing:.16em}
 .pc-pill.us{background:#111;color:#fff;border:3px solid #111}.pc-pill.them{background:#fff;color:var(--oc);border:3px solid #fff}
-.pc-ml{position:absolute;left:196px;top:24px;width:628px;height:62px;background:linear-gradient(var(--pale),var(--pale)),#fff;border:3px solid var(--c1);border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0 16px}.pc-ml span{color:#111;font-size:29px;font-weight:900;white-space:nowrap}
+.pc-ml{position:absolute;transform:translate(-50%,-50%);height:60px;background:#111;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:0 22px;box-shadow:0 2px 8px rgba(0,0,0,.4)}.pc-ml span{color:var(--c1);font-size:30px;font-weight:900;white-space:nowrap;letter-spacing:.03em}
 .pc-nx{margin:22px 56px 0;background:var(--pale);border-left:10px solid var(--c1);border-radius:14px;padding:22px 26px;display:flex;flex-direction:column;gap:8px}.pc-nx b{color:#111;font-size:33px;font-weight:900}.pc-nx span{color:#333;font-size:29px;font-weight:900;letter-spacing:.08em}
 .pc-br{display:flex;align-items:center;gap:18px;padding:26px 56px 12px;font-size:29px;font-weight:900}.pc-br i{font:italic 900 34px/1 'Saira Extra Condensed',Impact,sans-serif;color:var(--c1);letter-spacing:.02em}.pc-br span::before{content:'·';color:var(--c1);margin-right:18px}
 .pc-vn{margin:6px 56px 0;border-left:5px solid var(--c1);padding:4px 0 4px 20px;font-size:21px;line-height:1.45}.pc-vn b{color:var(--c1)}
