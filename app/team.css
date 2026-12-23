@@ -157,5 +157,3 @@ body:before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-
 
 .top .rf{margin-left:auto}
 /* Opponent logo outline: follows the phone's light/dark setting. */
-img[src*="/logos/teams/"]{filter:drop-shadow(0 0 .7px rgba(20,24,20,.9)) drop-shadow(0 0 .7px rgba(20,24,20,.9))}
-@media (prefers-color-scheme:dark){img[src*="/logos/teams/"]{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff)}}

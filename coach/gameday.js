@@ -241,7 +241,7 @@ function gdPreview(k,g,ids,sit,pos,d,sheet){const fr=$('gdPrev'),st=$('gdStage')
   let W,html;
   if(sheet==='parent'){W=1080;html=`<!doctype html><html><head><meta charset="utf-8">${typeof SH_FONTS!=='undefined'?SH_FONTS:fonts}<style>body{margin:0}${PCCSS}</style></head><body>${parentCardHtml(k,g,d.pnote||'')}</body></html>`}
   else{const S=gdSheet(k,g,ids,sit,pos,d,sheet);W=S.w;const pad=S.w>900?'.35in':'.3in';
-    html=`<!doctype html><html><head><meta charset="utf-8">${typeof SH_FONTS!=='undefined'?SH_FONTS:''}<style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}.pgw{padding:${pad};box-sizing:border-box;width:${W}px;min-height:${Math.round(W*(S.w>900?8.5/11:11/8.5))}px}${S.css}</style></head><body><div class="pgw">${S.body}</div></body></html>`}
+    html=`<!doctype html><html><head><meta charset="utf-8">${typeof SH_FONTS!=='undefined'?SH_FONTS:''}<style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#111}.pgw{padding:${pad};box-sizing:border-box;width:${W}px;min-height:${Math.round(W*(S.w>900?8.5/11:11/8.5))}px}${S.css}${self.LOGO_OL_LIGHT||''}</style></head><body><div class="pgw">${S.body}</div></body></html>`}
   const avail=Math.max(240,st.clientWidth-32);const sc=Math.min(sheet==='parent'?.42:1,avail/W);
   fr.style.width=W+'px';fr.style.transform=`scale(${sc})`;fr.style.transformOrigin='top left';
   fr.onload=()=>{const h=Math.max(fr.contentDocument.documentElement.scrollHeight,200);fr.style.height=h+'px';const z=$('gdScale');z.style.width=W*sc+'px';z.style.height=h*sc+'px'};
@@ -332,7 +332,7 @@ function gpPick(k,side,ta){if(typeof pbPlays!=='function')return '';pbSub(k);con
 /* Printouts open inside the app (full-screen sheet with Back and Print), not in a new window: an app installed on a
    phone's home screen has no way back from a new window. */
 function printPage(title,css,body){
-  const doc=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}${css}</style></head><body>${body}</body></html>`;
+  const doc=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:.4in}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111;background:#fff}${css}${self.LOGO_OL_LIGHT||''}</style></head><body>${body}</body></html>`;
   let ov=document.getElementById('prOv');if(ov)ov.remove();
   ov=document.createElement('div');ov.id='prOv';
   ov.innerHTML=`<div class="prbar"><button class="btn ghost sm" id="prBack">← Back to the Hub</button><b>${esc(title)}</b><button class="btn sm" id="prGo">🖨 Print</button></div><div class="prwrap" id="prWrap"><iframe id="prFr" title="${esc(title)}"></iframe></div>`;

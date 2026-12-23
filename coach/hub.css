@@ -202,8 +202,6 @@ textarea.big{min-height:110px}
 .top .upd.ok{color:#9fe0a8;border-color:#2f5a37}.top .upd.new{color:#101410;background:#f5b041;border-color:#f5b041}
 .tagx.fmpo{background:#7a1f1f;color:#fff}.fmteams .chip{display:inline-flex;align-items:center;gap:6px}.fmteams .chip img{width:22px;height:22px;object-fit:contain}
 /* Logo outline so dark logos show on dark screens and light ones on light: follows the phone's light/dark setting. */
-img[src*="/logos/teams/"],img.tlogo,img[src$="/logo.png"]{filter:drop-shadow(0 0 .7px rgba(20,24,20,.9)) drop-shadow(0 0 .7px rgba(20,24,20,.9))}
-@media (prefers-color-scheme:dark){img[src*="/logos/teams/"],img.tlogo,img[src$="/logo.png"]{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff)}}
 /* Film: season record, select-and-move */
 .fmrec{float:right;font-size:15px;letter-spacing:.5px;color:var(--ink)}
 .fmselbar{position:sticky;top:6px;z-index:5;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -349,3 +347,13 @@ html.prOpen,html.prOpen body{overflow:hidden}
 }
 @media (max-width:640px){html{scroll-padding-top:100px}}
 @media (max-width:640px){#mbar .tab:not(.on){padding:2px 6px 2px 3px;gap:3px}#mbar .tab:not(.on) span small{font-size:10px}#mbar .tab .pb{margin-left:0}}
+@media (max-width:640px){
+  #mbar .teams{overflow:visible}
+  #mbar .tab{flex:1 1 0;min-width:0;justify-content:center;position:relative;min-height:42px}
+  #mbar .tab:not(.on){flex-direction:column;gap:0;padding:2px 4px}
+  #mbar .tab:not(.on) span small{font-size:10px;line-height:1}
+  #mbar .tab:not(.on) .pb{position:absolute;top:-5px;right:-4px}
+  #mbar .tab.on{flex:0 0 auto;padding:2px 12px 2px 6px}
+  #mbar .tab img{height:26px;width:30px}
+  #mbar .tab.on span{white-space:nowrap}
+}

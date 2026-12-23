@@ -27,4 +27,14 @@ function find(name,o){o=o||{};const {g,s}=parse(name);const k=nk(s);if(!k)return
 self.P2P_LOGO=(name,o)=>{const sl=find(name,o);return sl?BASE+sl+'.png':''};
 // Sized inline so it also works in print windows and pages without the Hub's stylesheet.
 self.P2P_LOGO_IMG=(name,o,cls)=>{const u=self.P2P_LOGO(name,o);if(!u)return '';const z=/\blg\b/.test(cls||'')?44:22;return `<img class="${cls||'tlogo'}" src="${u}" alt="" loading="lazy" style="width:${z}px;height:${z}px;object-fit:contain;vertical-align:middle;margin-right:${z>30?10:6}px">`};
+// Logo outlines, one rule everywhere: in dark mode every logo gets a white outline; on light
+// backgrounds (light mode and printed sheets) only logos that are mostly light colors get a dark one.
+const LIGHT=["aic-yellow-jackets","alabama-huntsville-chargers","alaska-anchorage-seawolves","alaska-nanooks","appalachian-state-mountaineers","arizona-wildcats","bradley-braves","butler-bulldogs","cal-poly-mustangs","college-of-charleston-cougars","denver-broncos","ferris-state-bulldogs","florida-gulf-coast-eagles","fordham-rams","fresno-state-bulldogs","george-washington-colonials","green-bay-packers","hampton-pirates","idaho-vandals","indiana-pacers","kansas-city-chiefs","lake-superior-state-lakers","lipscomb-bisons","los-angeles-chargers","los-angeles-lakers","marquette-golden-eagles","michigan-wolverines","minnesota-vikings","nebraska-omaha-mavericks","new-hampshire-wildcats","new-orleans-saints","norfolk-state-spartans","oregon-ducks","penn-quakers","pittsburgh-steelers","portland-state-vikings","quinnipiac-bobcats","samford-bulldogs","san-diego-toreros","san-francisco-dons","san-jose-state-spartans","siena-saints","south-alabama-jaguars","south-dakota-state-jackrabbits","southern-jaguars","stephen-f-austin-lumberjacks","tarleton-texans","texas-arlington-mavericks","texas-southern-tigers","toledo-rockets","troy-trojans","utah-tech-trailblazers","utah-valley-wolverines","valparaiso-beacons","vmi-keydets","wagner-seahawks","wake-forest-demon-deacons","winthrop-eagles"];
+const ol=c=>`filter:drop-shadow(1px 0 0 ${c}) drop-shadow(-1px 0 0 ${c}) drop-shadow(0 1px 0 ${c}) drop-shadow(0 -1px 0 ${c})`;
+// Dark-mode versions of logos whose white fill should let the background show through.
+const DARKV=['oregon-ducks'];
+const LSEL=LIGHT.map(s=>`img[src*="/logos/teams/${s}.png"]`).join(',');
+self.LOGO_OL_LIGHT=`${LSEL}{${ol('#1d211d')}!important}`;
+self.LOGO_OL_CSS=`@media not (prefers-color-scheme:dark){${self.LOGO_OL_LIGHT}}@media (prefers-color-scheme:dark){${DARKV.map(s=>`img[src*="/logos/teams/${s}.png"]{content:url("${BASE}${s}-dark.png")}`).join('')}img[src*="/logos/teams/"],img.tlogo,img[src$="/logo.png"]{${ol('#fff')}!important}}`;
+if(!self.NO_LOGO_OL&&document.head){const st=document.createElement('style');st.id='logoOl';st.textContent=self.LOGO_OL_CSS;document.head.appendChild(st)}
 })();
