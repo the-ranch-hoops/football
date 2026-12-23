@@ -116,6 +116,9 @@ function counts(ev){const c={y:[],m:[],n:[]},seen=[],T=[];
   T.sort((a,b)=>(a.co-b.co)||((b.p.indexOf(' ')>0)-(a.p.indexOf(' ')>0)));
   T.forEach(({p,s})=>{if(c[s]&&!seen.some(x=>sameP(x,p))){seen.push(p);c[s].push(p)}});return c}
 function coachSet(ev,pl){const d=st.rsvp[st.user.uid];return d&&d.cb&&d.cb[ev]&&d.cb[ev][pl]||''}
+// "vs"/"@" goes before the opponent's logo, so it reads "@ [logo] Rutgers", not "[logo] @ Rutgers".
+function evVs(e){return e.type==='game'?`<span class="vs">${e.ha==='HOME'?'vs':'@'}</span> `:''}
+function evName(e){return e.type==='game'?esc(e.oppShort||e.opp):evTitle(e)}
 function evTitle(e){return e.type==='game'?`${e.ha==='HOME'?'vs':'@'} ${esc(e.oppShort||e.opp)}`:e.type==='practice'?'Practice':esc(e.title||'Team event')}
 function evWhere(e){return [e.loc,e.field?'Field '+e.field:''].filter(Boolean).join(' · ')}
 function fieldTag(e){return e.field?`<span class="tag field">Field ${esc(e.field)}</span>`:''}
@@ -133,7 +136,7 @@ function offRow(o){const a=pd(o.from),b=pd(o.to);const same=o.from===o.to;
 function evRow(e){const d=pd(e.date),past=e.date<ymd(new Date()),r=resultOf(e),c=counts(e.id),mine=myPlayers().map(p=>rsvpOf(e.id,p));const ab=arriveBy(e);
   return `<button class="ev ${past?'past':''} ${e.cancelled?'cx':''} ${e.type==='game'?'gm':''}" data-ev="${esc(e.id)}"><div class="dt"><div class="mo">${MON[d.getMonth()]}</div><div class="d">${d.getDate()}</div><div class="dw">${DOW[d.getDay()]}</div></div>
    <div class="eb"><div class="ty ${e.type==='game'?'g':'p'}">${e.type==='game'?'Game · starts '+t12(e.start):(e.type==='practice'?'Practice':'Event')+' · '+t12(e.start)+(e.end?' – '+t12(e.end):'')}${ab&&!past?` · arrive by ${ab}`:''}</div>
-   <div class="ti">${e.type==='game'&&logo(e.logo,e.opp)?`<img src="${logo(e.logo,e.opp)}" alt="">`:''}${evTitle(e)}</div><div class="mt">${esc(e.loc||'')}</div>
+   <div class="ti">${evVs(e)}${e.type==='game'&&logo(e.logo,e.opp)?`<img src="${logo(e.logo,e.opp)}" alt="">`:''}${evName(e)}</div><div class="mt">${esc(e.loc||'')}</div>
    <div>${e.cancelled?'<span class="tag cx">Cancelled</span>':''}${e.type==='game'?`${fieldTag(e)}${jersey(e)}<span class="tag ${e.ha==='HOME'?'home':'away'}">${e.ha==='HOME'?'Home':'Away'}</span>${e.video?'<span class="tag" style="background:#c4302b;color:#fff">▶ Game film</span>':''}`:''}${e.note?`<span class="tag">${esc(e.note)}</span>`:''}</div>
    ${!past&&!e.cancelled?`<div class="rs">${mine.some(x=>!x)?'<span>Reply needed</span>':mine.map(s=>`<span class="${s}">${s==='y'?'✔ Going':s==='m'?'? Maybe':'✕ Can’t go'}</span>`).join('')}<span class="mute" style="background:none">${c.y.length} going</span></div>`:''}</div>
    ${r?`<div class="res ${r.c==='W'?'w':r.c==='L'?'l':''}">${r.c} ${r.u}-${r.o}</div>`:''}</button>`}
@@ -175,7 +178,7 @@ function openEvent(id){const e=events().find(x=>x.id===id);if(!e)return;
     const named=Object.values(st.rsvp).reduce((n,d)=>n,0);
     bg.innerHTML=`<div class="sheet"><div class="grab"></div>
      <div class="ty ${e.type==='game'?'g':'p'}" style="font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase">${e.type==='game'?'Game':e.type==='event'?'Team event':'Practice'}${e.cancelled?' · Cancelled':''}</div>
-     <h2 class="disp" style="font-size:34px;margin:4px 0;display:flex;align-items:center;gap:10px">${e.type==='game'&&logo(e.logo,e.opp)?`<img src="${logo(e.logo,e.opp)}" style="width:44px;height:44px;object-fit:contain" alt="">`:''}<span class="skw">${evTitle(e)}</span></h2>
+     <h2 class="disp" style="font-size:34px;margin:4px 0;display:flex;align-items:center;gap:10px">${e.type==='game'?`<span class="skw">${e.ha==='HOME'?'vs':'@'}</span>`:''}${e.type==='game'&&logo(e.logo,e.opp)?`<img src="${logo(e.logo,e.opp)}" style="width:44px;height:44px;object-fit:contain" alt="">`:''}<span class="skw">${evName(e)}</span></h2>
      ${r?`<div class="res ${r.c==='W'?'w':r.c==='L'?'l':''}" style="font-size:30px">${r.c==='W'?'Win':r.c==='L'?'Loss':'Tie'} ${r.u}-${r.o}</div>`:''}
      ${e.video&&/^https:\/\//.test(e.video)?`<a href="${esc(e.video)}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0;padding:14px;border-radius:14px;background:#c4302b;color:#fff;font-weight:900;font-size:18px;text-decoration:none">${FILM} Watch the game</a>`:''}
      <dl class="kv"><dt>When</dt><dd>${longDate(e.date)}<br>${e.type==='game'?'Starts '+t12(e.start):t12(e.start)+(e.end?' – '+t12(e.end):'')}</dd>

@@ -237,14 +237,14 @@ function sampleSchedHtml(k){const S=sampleGames(k);if(S===null)return '<p class=
   if(!S.length)return '<p class="small">No games yet. Add them as the league posts the bracket.</p>';const t=TEAMS[k];
   return `<div class="sampleban"><b>Sample schedule.</b> No Spring games yet, so this is ${esc(sampleNote(k))}: the same opponents and fields, moved to Fridays from ${esc(fmtD(SAMPLE_START))} with a ${esc(t12(SAMPLE_TIME))} start. It goes away when you add your first game. Game day uses it too.</div>
    <div class="scroll"><table class="tbl sample"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Last fall</th></tr></thead><tbody>${S.map(g=>`<tr>
-    <td>${fmtD(g.date)}</td><td>${t12(g.time)}</td><td><b>${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp)}</b></td><td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
+    <td>${fmtD(g.date)}</td><td>${t12(g.time)}</td><td><b>${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:t.grade})}${esc(g.opp)}</b></td><td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
     <td>${g.fall?`<b class="${g.fall[0]==='W'?'win':''}">${esc(g.fall)}</b> <span class="small">${esc(fmtD(g.fallDate))}</span>`:'—'}</td></tr>`).join('')}</tbody></table></div>`}
 function renderSched(){const k=H.k,t=T(),S=H.sched[k]||{},G=games(k),today=ymd(new Date());const P=pracList(k).filter(p=>p.date>=today).slice(0,24);
   const gEd=GEDIT&&GEDIT!=='new'?G.find(g=>g.id===GEDIT):null;const g0=gEd||{date:nextFriday(),time:'',opp:'',field:'',ha:'HOME',loc:''};
   $('main').innerHTML=`<div class="g2w"><div>
    <div class="panel"><h2>${esc(t.short)} ${esc(t.grade)} games <span class="r">Fridays · ${esc(P2P_VENUE)}</span></h2>
     ${G.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Date</th><th>Starts</th><th>Opponent</th><th>Field</th><th>Line</th><th>Score</th><th></th></tr></thead><tbody>${G.map(g=>`<tr class="${g.cancelled?'cx':''} ${g.date<today?'past':''}">
-      <td>${fmtD(g.date)}</td><td>${g.time?t12(g.time):'<span class="warn">TBD</span>'}</td><td><b>${P2P_LOGO_IMG(g.opp,{grade:TEAMS[H.k].grade})}${g.ha==='AWAY'?'@':'vs'} ${esc(g.opp||'TBD')}</b>${g.cancelled?' <span class="tagx">cancelled</span>':''}${g.note?`<div class="small">${esc(g.note)}</div>`:''}</td>
+      <td>${fmtD(g.date)}</td><td>${g.time?t12(g.time):'<span class="warn">TBD</span>'}</td><td><b>${g.ha==='AWAY'?'@':'vs'} ${P2P_LOGO_IMG(g.opp,{grade:TEAMS[H.k].grade})}${esc(g.opp||'TBD')}</b>${g.cancelled?' <span class="tagx">cancelled</span>':''}${g.note?`<div class="small">${esc(g.note)}</div>`:''}</td>
       <td>${esc(g.field||'—')}</td><td>${g.ha==='AWAY'?'Bottom · away':'Top · home'}</td>
       <td>${g.us!==''&&g.us!=null&&g.them!==''&&g.them!=null?`<b>${+g.us>+g.them?'W':+g.us<+g.them?'L':'T'}</b> ${esc(g.us)}-${esc(g.them)}`:`<button class="btn ghost sm" data-gs="${esc(g.id)}">Score</button>`}</td>
       <td class="nw"><button class="btn ghost sm" data-ge="${esc(g.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>`:sampleSchedHtml(k)}
