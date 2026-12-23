@@ -3,7 +3,7 @@
    Filled by the league-sync job (.github/scripts/p2p-sync.mjs) into fbleague/<season>_<site>_<division>.
    Until the Spring 2027 rosters go live, Fall 2026 is the baseline. Coach-only: rosters of other teams' kids
    never go to the team apps or to this public repo. */
-const SV={docs:null,err:'',site:LS.get('sv.site','Temecula'),div:LS.get('sv.div',''),season:LS.get('sv.season',''),open:null,on:false};
+const SV={docs:null,err:'',site:LS.get('sv.site','Temecula'),div:'',divK:'',season:LS.get('sv.season',''),open:null,on:false};
 function svStart(){if(SV.on)return;SV.on=true;
   FB.db.collection('fbleague').onSnapshot(q=>{SV.docs=q.docs.map(d=>Object.assign({id:d.id},d.data())).filter(d=>d.season&&d.site);SV.err='';if(['season','sched','game'].includes(H.view))renderSoon()},
     e=>{SV.docs=[];SV.err=e&&e.code==='permission-denied'?'rules':'error';if(H.view==='season')renderAll()})}
@@ -39,7 +39,8 @@ RENDER.season=function(){svStart();const D=SV.docs;
   // Our teams play in Temecula: show it first; fall back to both cities if a season has no Temecula data yet.
   if(SV.site!=='all'&&!sites.includes(SV.site))SV.site=sites.includes('Temecula')?'Temecula':'all';
   const divs=[...new Set(S.filter(d=>SV.site==='all'||d.site===SV.site).map(d=>d.div))].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true}));
-  if(!divs.includes(SV.div))SV.div=svDivFor(divs,T().grade,T().girls)||divs[0];
+  // The division follows the team picked at the top; a division chosen below lasts until the team changes.
+  if(SV.divK!==H.k||!divs.includes(SV.div)){SV.div=svDivFor(divs,T().grade,T().girls)||divs[0];SV.divK=H.k}
   const L=S.filter(d=>(SV.site==='all'||d.site===SV.site)&&d.div===SV.div);
   const synced=Math.max(...S.map(d=>d.syncedAt||0));
   $('main').innerHTML=`<div class="panel"><h2>Season · P2P league <span class="r">${synced?'synced '+new Date(synced).toLocaleString():''}</span></h2>
@@ -59,7 +60,7 @@ RENDER.season=function(){svStart();const D=SV.docs;
   {const f=document.getElementById('svFT');if(f)f.onclick=()=>{SV.fopen=!SV.fopen;renderAll()}}
   on('[data-svs]',b=>{SV.season=b.dataset.svs;LS.set('sv.season',SV.season);renderAll()});
   on('[data-svl]',b=>{SV.site=b.dataset.svl;LS.set('sv.site',SV.site);renderAll()});
-  on('[data-svd]',b=>{SV.div=b.dataset.svd;LS.set('sv.div',SV.div);SV.open=null;renderAll()});
+  on('[data-svd]',b=>{SV.div=b.dataset.svd;SV.divK=H.k;SV.open=null;renderAll()});
   on('[data-svt]',b=>{const [doc,team]=b.dataset.svt.split('|');SV.open=SV.open&&SV.open.doc===doc&&SV.open.team===team?null:{doc,team};renderAll()})};
 function svTeam(d,team){const R=((d.rosters||{})[team]||[]);const G=(d.games||[]).filter(x=>x.home===team||x.away===team);
   return `<div class="edit">${svLogo((((d.standings||[]).find(r=>r.team===team)||{}).full)||team,'tlogo lg')}<b>${esc(team)}</b>${(d.coaches||{})[team]?` <span class="small">· ${esc(d.coaches[team])}</span>`:''}
